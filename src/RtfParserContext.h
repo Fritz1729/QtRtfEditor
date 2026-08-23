@@ -23,7 +23,7 @@ struct FormatScopes {
     ScopeStack<ParagraphFormat> para;
     ScopeStack<Qt::Alignment>   tabAlign{Qt::AlignLeft};
     ScopeStack<int>             deff{0};
-    ScopeStack<int>             deftab{180};   // RTF spec default: 180 twips (1/8 inch)
+    ScopeStack<int>             deftab{kDefaultTabStopTwips};  // RTF 1.9.1 spec default: 720 twips (0.5 inch)
     ScopeStack<int>             uc{1};         // RTF spec default: 1 fallback byte after \uXXXX
 
     void enterScope() {

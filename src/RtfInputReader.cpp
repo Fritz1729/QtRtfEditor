@@ -9,10 +9,9 @@ bool InputReader::Matches(std::string_view s) const {
     return true;
 }
 
-bool InputReader::ConsumeMatch(std::string_view s, bool skipWhitespace) {
+bool InputReader::ConsumeMatch(std::string_view s) {
     if (Matches(s)) {
         _pos += s.size();
-        if (skipWhitespace) SkipWhitespace();
         return true;
     }
     return false;
@@ -43,8 +42,7 @@ std::pair<std::string, int> InputReader::ReadControlWord() {
     return {word, hasArg ? arg : -1};
 }
 
-void InputReader::ConsumeControlDelimiter(int arg, bool hasArg) {
-    (void)arg;
+void InputReader::ConsumeControlDelimiter(bool hasArg) {
     if (hasArg && !IsEof() && !IsWordChar(_input[_pos]) && _input[_pos] != '\\' &&
             _input[_pos] != '}' && _input[_pos] != '{') {
         _pos++;

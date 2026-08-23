@@ -28,7 +28,7 @@ static std::vector<TableGroup> GroupTables(const RtfDocument& d) {
     for (size_t i = 0; i < d.elements.size(); ) {
         if (std::holds_alternative<RtfTableRowEntry>(d.elements[i])) {
             size_t start = i;
-            const auto& firstRow = std::get<RtfTableRowEntry>(d.elements[i]);
+            const RtfTableRowEntry& firstRow = std::get<RtfTableRowEntry>(d.elements[i]);
             size_t count = 1;
             while (i + count < d.elements.size() &&
                    std::holds_alternative<RtfTableRowEntry>(d.elements[i + count])) {
@@ -266,26 +266,16 @@ static RtfCompareResult DoCompareDocuments(const RtfDocument& a, const RtfDocume
         return RtfCompareResult::UnknownTag;
     }
 
-    if (a.defaultLangId != b.defaultLangId) {
-        reason = "defaultLangId: " + std::to_string(a.defaultLangId) + " vs " + std::to_string(b.defaultLangId);
+    if (ReportIntDiff("Document", "defaultLangId", a.defaultLangId, b.defaultLangId, reason))
         return RtfCompareResult::StructuralDiff;
-    }
-    if (a.viewKind != b.viewKind) {
-        reason = "viewKind: " + std::to_string(a.viewKind) + " vs " + std::to_string(b.viewKind);
+    if (ReportIntDiff("Document", "viewKind", a.viewKind, b.viewKind, reason))
         return RtfCompareResult::StructuralDiff;
-    }
-    if (a.ucByteCount != b.ucByteCount) {
-        reason = "ucByteCount: " + std::to_string(a.ucByteCount) + " vs " + std::to_string(b.ucByteCount);
+    if (ReportIntDiff("Document", "ucByteCount", a.ucByteCount, b.ucByteCount, reason))
         return RtfCompareResult::StructuralDiff;
-    }
-    if (a.defaultFontIndex != b.defaultFontIndex) {
-        reason = "defaultFontIndex: " + std::to_string(a.defaultFontIndex) + " vs " + std::to_string(b.defaultFontIndex);
+    if (ReportIntDiff("Document", "defaultFontIndex", a.defaultFontIndex, b.defaultFontIndex, reason))
         return RtfCompareResult::StructuralDiff;
-    }
-    if (a.defaultTabStopTwips != b.defaultTabStopTwips) {
-        reason = "defaultTabStopTwips: " + std::to_string(a.defaultTabStopTwips) + " vs " + std::to_string(b.defaultTabStopTwips);
+    if (ReportIntDiff("Document", "defaultTabStopTwips", a.defaultTabStopTwips, b.defaultTabStopTwips, reason))
         return RtfCompareResult::StructuralDiff;
-    }
 
     // Group consecutive table rows into tables for comparison
     const std::vector<TableGroup> tablesA = GroupTables(a);
@@ -314,8 +304,8 @@ static RtfCompareResult DoCompareDocuments(const RtfDocument& a, const RtfDocume
             }
 
             // Compare table structure
-            const auto& cellxA = tablesA[tableIdxA].cellxPositions;
-            const auto& cellxB = tablesB[tableIdxB].cellxPositions;
+            const std::vector<int>& cellxA = tablesA[tableIdxA].cellxPositions;
+            const std::vector<int>& cellxB = tablesB[tableIdxB].cellxPositions;
             size_t rowCountA = tablesA[tableIdxA].rowCount;
             size_t rowCountB = tablesB[tableIdxB].rowCount;
 
@@ -358,8 +348,8 @@ static RtfCompareResult DoCompareDocuments(const RtfDocument& a, const RtfDocume
 
             // Compare rows
             for (size_t ri = 0; ri < rowCountA; ++ri) {
-                const auto& rowA = std::get<RtfTableRowEntry>(a.elements[tablesA[tableIdxA].startIdx + ri]);
-                const auto& rowB = std::get<RtfTableRowEntry>(b.elements[tablesB[tableIdxB].startIdx + ri]);
+                const RtfTableRowEntry& rowA = std::get<RtfTableRowEntry>(a.elements[tablesA[tableIdxA].startIdx + ri]);
+                const RtfTableRowEntry& rowB = std::get<RtfTableRowEntry>(b.elements[tablesB[tableIdxB].startIdx + ri]);
 
                 if (rowA.cells.size() != rowB.cells.size()) {
                     reason = "Table " + std::to_string(tableIdxA) +
@@ -398,7 +388,7 @@ static RtfCompareResult DoCompareDocuments(const RtfDocument& a, const RtfDocume
                         static const char* kSideNames[4] = {"left", "top", "right", "bottom"};
                         bool borderDiff = false;
                         for (TableSide side : kTableSides) {
-                            const TableCellBorderMember& m = kBorderMembers[side];
+                            const TableCellBorderMember& m = kBorderMembers.at(side);
                             std::string sideLoc = cellKind + " " + kSideNames[static_cast<int>(side)] + " border";
                             if (normA.*(m.width) != normB.*(m.width)) {
                                 reason = sideLoc + " width: " + std::to_string(normA.*(m.width)) +
@@ -463,15 +453,15 @@ static RtfCompareResult DoCompareDocuments(const RtfDocument& a, const RtfDocume
             }
 
             if (isImgA && isImgB) {
-                const auto& imgA = std::get<RtfImage>(a.elements[elemIdxA]);
-                const auto& imgB = std::get<RtfImage>(b.elements[elemIdxB]);
+                const RtfImage& imgA = std::get<RtfImage>(a.elements[elemIdxA]);
+                const RtfImage& imgB = std::get<RtfImage>(b.elements[elemIdxB]);
                 if (CompareImage(imgIdx, imgA, imgB, reason)) return RtfCompareResult::StructuralDiff;
                 imgIdx++;
                 elemIdxA++;
                 elemIdxB++;
             } else if (isParaA && isParaB) {
-                const auto& paraA = std::get<RtfParagraph>(a.elements[elemIdxA]);
-                const auto& paraB = std::get<RtfParagraph>(b.elements[elemIdxB]);
+                const RtfParagraph& paraA = std::get<RtfParagraph>(a.elements[elemIdxA]);
+                const RtfParagraph& paraB = std::get<RtfParagraph>(b.elements[elemIdxB]);
 
                 if (CompareField(paraIdx, SIZE_MAX, "alignment",
                                   paraA.format.alignment, paraB.format.alignment, reason)) return RtfCompareResult::StructuralDiff;

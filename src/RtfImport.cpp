@@ -3,7 +3,6 @@
 #include "RtfParser.h"
 #include "RtfQtConversions.h"
 
-#include <algorithm>
 #include <array>
 #include <QTextDocument>
 #include <QTextCursor>
@@ -37,12 +36,12 @@ const char* ImageFormatExtension(RtfImageFormat fmt) {
 }
 
 BorderValues GetBorderValues(const TableCellBorders& b, TableSide side) {
-    const auto& m = kBorderMembers[side];
+    const TableCellBorderMember& m = kBorderMembers.at(side);
     return { b.*(m.width), b.*(m.style), b.*(m.color) };
 }
 
-double TwipsToHalfPt(double twips) { return twips / 20.0; }
-double MarginTwipsToPoints(double twips) { return twips / 2.0; }
+double TwipsToPoints(double twips) { return twips / 20.0; }
+double HalfPointsToPoints(double halfPoints) { return halfPoints / 2.0; }
 
 QColor ResolveColor(int idx, const RtfDocument& doc) {
     const RtfColorEntry* col = ResolveColorEntry(idx, doc.colors);
@@ -93,7 +92,7 @@ void InsertRuns(QTextCursor& cursor, const std::vector<RtfRun>& runs,
         if (bgColor.isValid()) charFmt.setBackground(QBrush(bgColor));
 
         if (run.format.underline) {
-            auto qtUlStyle = QtUlStyleFor(run.format.underlineStyle);
+            QTextCharFormat::UnderlineStyle qtUlStyle = QtUlStyleFor(run.format.underlineStyle);
             if (qtUlStyle == QTextCharFormat::SingleUnderline ||
                 qtUlStyle == QTextCharFormat::NoUnderline) {
                 charFmt.setFontUnderline(true);
@@ -107,8 +106,7 @@ void InsertRuns(QTextCursor& cursor, const std::vector<RtfRun>& runs,
         if (run.format.ulColorIndex > 0) {
             QColor ulColor = ResolveColor(run.format.ulColorIndex, doc);
             if (ulColor.isValid()) {
-                charFmt.setProperty(UserPropUlColorIndex,
-                                    QString("%1,%2,%3").arg(ulColor.red()).arg(ulColor.green()).arg(ulColor.blue()));
+                charFmt.setProperty(UserPropUlColorIndex, ColorToRgbString(ulColor));
             }
         }
 
@@ -159,23 +157,22 @@ void InsertRuns(QTextCursor& cursor, const std::vector<RtfRun>& runs,
 }
 
 void BuildParagraph(QTextCursor& cursor, const RtfParagraph& para,
-                             const RtfDocument& doc, const QFont& defaultFont,
-                             int& prevListId, int& prevListLevel,
-                             bool& inList, QTextList*& currentList) {
+                          const RtfDocument& doc, const QFont& defaultFont,
+                          int& prevListId, bool& inList, QTextList*& currentList) {
     QTextBlockFormat blockFmt;
     blockFmt.setAlignment(para.format.alignment);
     if (para.format.leftIndent != 0)
-        blockFmt.setLeftMargin(MarginTwipsToPoints(para.format.leftIndent));
+        blockFmt.setLeftMargin(TwipsToPoints(para.format.leftIndent));
     if (para.format.firstLineIndent != 0)
-        blockFmt.setIndent(static_cast<int>(MarginTwipsToPoints(para.format.firstLineIndent)));
+        blockFmt.setIndent(static_cast<int>(TwipsToPoints(para.format.firstLineIndent)));
     if (para.format.rightIndent != 0)
-        blockFmt.setRightMargin(MarginTwipsToPoints(para.format.rightIndent));
+        blockFmt.setRightMargin(TwipsToPoints(para.format.rightIndent));
     if (para.format.spaceBefore != 0)
-        blockFmt.setTopMargin(MarginTwipsToPoints(para.format.spaceBefore));
+        blockFmt.setTopMargin(TwipsToPoints(para.format.spaceBefore));
     if (para.format.spaceAfter != 0)
-        blockFmt.setBottomMargin(MarginTwipsToPoints(para.format.spaceAfter));
+        blockFmt.setBottomMargin(TwipsToPoints(para.format.spaceAfter));
     if (para.format.lineHeight > 0) {
-        blockFmt.setLineHeight(MarginTwipsToPoints(para.format.lineHeight),
+        blockFmt.setLineHeight(TwipsToPoints(para.format.lineHeight),
                                 QTextBlockFormat::FixedHeight);
     }
     if (!para.format.tabStops.empty()) {
@@ -189,7 +186,7 @@ void BuildParagraph(QTextCursor& cursor, const RtfParagraph& para,
             case Qt::AlignJustify: type = QTextOption::LeftTab; break;
             default:              type = QTextOption::LeftTab; break;
             }
-            tabs << QTextOption::Tab(MarginTwipsToPoints(ts.position), type);
+            tabs << QTextOption::Tab(TwipsToPoints(ts.position), type);
         }
         blockFmt.setTabPositions(tabs);
     }
@@ -199,7 +196,7 @@ void BuildParagraph(QTextCursor& cursor, const RtfParagraph& para,
         QTextListFormat listFmt;
         listFmt.setStyle(QtListStyleFor(para.listStyle));
         if (para.listIndent > 0) {
-            listFmt.setIndent(static_cast<int>(MarginTwipsToPoints(para.listIndent)));
+            listFmt.setIndent(static_cast<int>(TwipsToPoints(para.listIndent)));
         }
         currentList = cursor.insertList(listFmt);
         inList = true;
@@ -233,7 +230,6 @@ void BuildParagraph(QTextCursor& cursor, const RtfParagraph& para,
     }
     cursor.setBlockFormat(curFmt);
     prevListId = para.listId;
-    prevListLevel = para.listLevel;
 
     InsertRuns(cursor, para.runs, doc, defaultFont);
 }
@@ -286,17 +282,16 @@ void BuildImage(QTextCursor& cursor, const RtfImage& img,
     cursor.insertImage(imgFmt);
 }
 
-using PadSetter = void (QTextTableCellFormat::*)(double);
-using BorderSetter = void (QTextTableCellFormat::*)(double);
+using DoubleSetter = void (QTextTableCellFormat::*)(double);
 using BorderStyleSetter = void (QTextTableCellFormat::*)(QTextFrameFormat::BorderStyle);
 using BorderBrushSetter = void (QTextTableCellFormat::*)(const QBrush&);
 
-constexpr std::array<PadSetter, 4> kPadSetters = {{
+constexpr std::array<DoubleSetter, 4> kPadSetters = {{
     &QTextTableCellFormat::setLeftPadding, &QTextTableCellFormat::setTopPadding,
     &QTextTableCellFormat::setRightPadding, &QTextTableCellFormat::setBottomPadding,
 }};
 
-constexpr std::array<BorderSetter, 4> kBorderSetters = {{
+constexpr std::array<DoubleSetter, 4> kBorderSetters = {{
     &QTextTableCellFormat::setLeftBorder, &QTextTableCellFormat::setTopBorder,
     &QTextTableCellFormat::setRightBorder, &QTextTableCellFormat::setBottomBorder,
 }};
@@ -326,7 +321,7 @@ void ApplyBorderToCellFormat(QTextTableCellFormat& cellFmt, TableSide side,
         case BorderStyle::None:
         default: return;
     }
-    double borderPt = MarginTwipsToPoints(width);
+    double borderPt = HalfPointsToPoints(width);
     QColor color = ResolveBorderColor(colorIdx, doc);
     (cellFmt.*(kBorderSetters.at(side)))(borderPt);
     (cellFmt.*(kBorderStyleSetters.at(side)))(qtStyle);
@@ -335,7 +330,7 @@ void ApplyBorderToCellFormat(QTextTableCellFormat& cellFmt, TableSide side,
 
 double ComputeEffectivePadding(int cellPad, int rowPad) {
     int eff = EffectiveCellPadding(cellPad, rowPad);
-    return eff > 0 ? MarginTwipsToPoints(eff) : 0.0;
+    return eff > 0 ? TwipsToPoints(eff) : 0.0;
 }
 
 void FlushTableRows(QTextCursor& cursor, std::vector<const RtfTableRowEntry*>& tableRows,
@@ -365,7 +360,7 @@ void FlushTableRows(QTextCursor& cursor, std::vector<const RtfTableRowEntry*>& t
             tableRows[0]->cellxPositions[static_cast<std::size_t>(c)] -
             tableRows[0]->cellxPositions[static_cast<std::size_t>(c - 1)];
         constraints.append(QTextLength(QTextLength::FixedLength,
-            TwipsToHalfPt(width)));
+            TwipsToPoints(width)));
     }
     tableFmt.setColumnWidthConstraints(constraints);
 
@@ -391,15 +386,14 @@ void FlushTableRows(QTextCursor& cursor, std::vector<const RtfTableRowEntry*>& t
                 if (cellData.shadingColor >= 0) {
                     QColor shading = ResolveColor(cellData.shadingColor, doc);
                     if (shading.isValid()) {
-                        cellFmt.setProperty(UserPropCellShading,
-                            QString("%1,%2,%3").arg(shading.red()).arg(shading.green()).arg(shading.blue()));
+                        cellFmt.setProperty(UserPropCellShading, ColorToRgbString(shading));
                     }
                 }
 
                 // Apply padding — cell padding takes precedence, fall back to row padding
                 for (TableSide side : kTableSides) {
                     double effPad = ComputeEffectivePadding(cellData.padding[side], rowEntry->rowPadding[side]);
-                    if (effPad > 0) (cellFmt.*(kPadSetters[side]))(effPad);
+                    if (effPad > 0) (cellFmt.*(kPadSetters.at(side)))(effPad);
                 }
 
                 // Apply cell borders
@@ -437,17 +431,12 @@ void BuildDocument(QTextDocument* document, const RtfDocument& doc) {
         defaultFont.setFamily(
             QString::fromStdString(doc.fonts[static_cast<std::size_t>(fi)].family));
     }
-    if (doc.defaultFontSize > 0) {
-        defaultFont.setPointSizeF(doc.defaultFontSize / kHalfPtToPoint);
-    } else {
-        defaultFont.setPointSizeF(12);
-    }
+    defaultFont.setPointSizeF(12);
     document->setDefaultFont(defaultFont);
 
     QTextCursor cursor(document);
     int imgCounter = 0;
     int prevListId = 0;
-    int prevListLevel = -1;
     bool inList = false;
     QTextList* currentList = nullptr;
     std::vector<const RtfTableRowEntry*> tableRows;
@@ -458,7 +447,7 @@ void BuildDocument(QTextDocument* document, const RtfDocument& doc) {
             if constexpr (std::is_same_v<T, RtfParagraph>) {
                 FlushTableRows(cursor, tableRows, doc, defaultFont);
                 BuildParagraph(cursor, element, doc, defaultFont,
-                               prevListId, prevListLevel, inList, currentList);
+                               prevListId, inList, currentList);
             } else if constexpr (std::is_same_v<T, RtfTableRowEntry>) {
                 tableRows.push_back(&element);
             } else if constexpr (std::is_same_v<T, RtfImage>) {

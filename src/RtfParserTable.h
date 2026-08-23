@@ -21,14 +21,10 @@ public:
 
     // State queries.
     [[nodiscard]] bool InTable() const;
-    [[nodiscard]] bool InRow() const;
     [[nodiscard]] bool InCell() const;
 
     // Handle a table control word.
     void HandleControl(RtfControl::TableCtrlWord ctrl, int arg);
-
-    // Finalize a run into the current cell. Call only when InCell() is true.
-    void FinalizeRunInCell(std::string&& text, const RtfRunFormat& format);
 
     // Close the current cell: apply pending border, add to row, reset cell state.
     void CloseCell();
@@ -48,7 +44,7 @@ public:
 private:
     struct PendingBorder {
         TableSide side = Side_Undefined;
-        int style = 0;
+        BorderStyle style = BorderStyle::None;
         int width = 0;
         int color = 0;
         bool isRow = false;

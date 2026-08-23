@@ -115,7 +115,6 @@ Hex data is collected as literal characters (0-9, A-F, a-f), then decoded via `Q
 
 | Feature | Implementation |
 |---------|---------------|
-| Whitespace after toggle-OFF | `_skipLeadingWsTrim` flag preserves content |
 | Escaped backslash (`\\`) | Special handling for `\\{` and `\\}` sequences |
 | Tab (`\t`) | Only treated as tab if not followed by word chars (`\trowd`, etc.) |
 | Paragraph flush | Initial empty paragraphs are suppressed; subsequent empties are preserved |

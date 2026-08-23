@@ -8,9 +8,6 @@
 
 #include "RteExport.h"
 
-#include "RtfQtConversions.h"
-#include "RtfTypes.h"
-
 namespace Rte {
 
 enum class FormatMode { Rtf, Html };

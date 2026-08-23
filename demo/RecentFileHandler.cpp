@@ -45,7 +45,7 @@ void RecentFileHandler::UpdateRecentFilesMenu(QMenu* pMenu) {
     pMenu->clear();
 
     if (_recentFiles.isEmpty()) {
-        pMenu->addAction("Keine Dateien");
+        pMenu->addAction("No files");
         return;
     }
 

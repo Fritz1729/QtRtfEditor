@@ -1,9 +1,18 @@
 #include <QApplication>
 #include <QBuffer>
 #include <QImage>
+#include <QTextBlock>
+#include <QTextBlockFormat>
+#include <QTextDocument>
+#include <QTextCursor>
+#include <QTextFrame>
+#include <QTextTable>
+#include <QTextTableCell>
+#include <QTextTableCellFormat>
 #include <QtTest>
 #include "RtfCompare.h"
 #include "RtfParser.h"
+#include "RichTextEdit.h"
 
 using namespace Rte;
 
@@ -220,6 +229,16 @@ private slots:
     void HexEscapeControlCharPresent();
     void HexEscapeControlCharMissing();
     void HexEscapeEquivalentToUnicode();
+
+    // \listname quoted string must be skipped whole (no dispatch inside)
+    void ListnameQuotedStringSkipped();
+
+    // Unit conversions — RTF spec: \li/\fi/\ri/\sb/\sa/\tx are twips (20/pt)
+    void TwipsUnitsImportMargins();
+    void TwipsUnitsImportTabStop();
+    void TwipsUnitsImportCellPadding();
+    void TwipsUnitsExportMargins();
+    void DefaultDeftabTwips();
 };
 
 void TestSemanticComparison::IdenticalRtf() {
@@ -397,12 +416,12 @@ void TestSemanticComparison::DifferentLangId() {
 
 void TestSemanticComparison::ConsecutiveUlColorIndex() {
     // \ulc0\ulc1 — no intervening text — the format should be ulColorIndex=1
-    auto doc = RtfParser{}.Parse(R"({\rtf1\ansi\deff0{\ul\ulc0\ulc1 Underlined}\ul0\ulc0\par})");
+    RtfDocument doc = RtfParser{}.Parse(R"({\rtf1\ansi\deff0{\ul\ulc0\ulc1 Underlined}\ul0\ulc0\par})");
     QVERIFY(doc.elements.size() >= 1);
     QVERIFY(std::holds_alternative<RtfParagraph>(doc.elements[0]));
-    const auto& para = std::get<RtfParagraph>(doc.elements[0]);
+    const RtfParagraph& para = std::get<RtfParagraph>(doc.elements[0]);
     // Only one run with text "Underlined" and ulColorIndex=1
-    for (const auto& run : para.runs) {
+    for (const RtfRun& run : para.runs) {
         if (!run.text.empty()) {
             QCOMPARE(run.format.ulColorIndex, 1);
         }
@@ -411,13 +430,13 @@ void TestSemanticComparison::ConsecutiveUlColorIndex() {
 
 void TestSemanticComparison::ConsecutiveUlColorIndexWithText() {
     // \ulc0 A\ulc1 B — two separate runs with different underline colors
-    auto doc = RtfParser{}.Parse(R"({\rtf1\ansi\deff0{\ul\ulc0 A \ulc1 B}\ul0\ulc0\par})");
+    RtfDocument doc = RtfParser{}.Parse(R"({\rtf1\ansi\deff0{\ul\ulc0 A \ulc1 B}\ul0\ulc0\par})");
     QVERIFY(doc.elements.size() >= 1);
     QVERIFY(std::holds_alternative<RtfParagraph>(doc.elements[0]));
-    const auto& para = std::get<RtfParagraph>(doc.elements[0]);
+    const RtfParagraph& para = std::get<RtfParagraph>(doc.elements[0]);
     // Find runs with correct ulColorIndex
     bool foundColor0 = false, foundColor1 = false;
-    for (const auto& run : para.runs) {
+    for (const RtfRun& run : para.runs) {
         if (run.text.find('A') != std::string::npos && run.text.find('B') == std::string::npos) {
             QCOMPARE(run.format.ulColorIndex, 0);
             foundColor0 = true;
@@ -433,11 +452,11 @@ void TestSemanticComparison::ConsecutiveUlColorIndexWithText() {
 
 void TestSemanticComparison::ConsecutiveLangId() {
     // \lang1033\lang2057 — no intervening text — the format should be langId=2057
-    auto doc = RtfParser{}.Parse(R"({\rtf1\ansi\deff0{\lang1033\lang2057 English}\lang0\par})");
+    RtfDocument doc = RtfParser{}.Parse(R"({\rtf1\ansi\deff0{\lang1033\lang2057 English}\lang0\par})");
     QVERIFY(doc.elements.size() >= 1);
     QVERIFY(std::holds_alternative<RtfParagraph>(doc.elements[0]));
-    const auto& para = std::get<RtfParagraph>(doc.elements[0]);
-    for (const auto& run : para.runs) {
+    const RtfParagraph& para = std::get<RtfParagraph>(doc.elements[0]);
+    for (const RtfRun& run : para.runs) {
         if (!run.text.empty()) {
             QCOMPARE(run.format.langId, 2057);
         }
@@ -446,12 +465,12 @@ void TestSemanticComparison::ConsecutiveLangId() {
 
 void TestSemanticComparison::ConsecutiveLangIdWithText() {
     // \lang1033 A\lang2057 B — two separate runs with different language IDs
-    auto doc = RtfParser{}.Parse(R"({\rtf1\ansi\deff0{\lang1033 US \lang2057 UK}\lang0\par})");
+    RtfDocument doc = RtfParser{}.Parse(R"({\rtf1\ansi\deff0{\lang1033 US \lang2057 UK}\lang0\par})");
     QVERIFY(doc.elements.size() >= 1);
     QVERIFY(std::holds_alternative<RtfParagraph>(doc.elements[0]));
-    const auto& para = std::get<RtfParagraph>(doc.elements[0]);
+    const RtfParagraph& para = std::get<RtfParagraph>(doc.elements[0]);
     bool found1033 = false, found2057 = false;
-    for (const auto& run : para.runs) {
+    for (const RtfRun& run : para.runs) {
         if (run.text.find("US") != std::string::npos && run.text.find("UK") == std::string::npos) {
             QCOMPARE(run.format.langId, 1033);
             found1033 = true;
@@ -467,11 +486,11 @@ void TestSemanticComparison::ConsecutiveLangIdWithText() {
 
 void TestSemanticComparison::ConsecutiveHighlightIndex() {
     // \highlight0\highlight2 — no intervening text — the format should be highlightIndex=2
-    auto doc = RtfParser{}.Parse(R"({\rtf1\ansi\deff0{\highlight0\highlight2 Highlighted}\highlight0\par})");
+    RtfDocument doc = RtfParser{}.Parse(R"({\rtf1\ansi\deff0{\highlight0\highlight2 Highlighted}\highlight0\par})");
     QVERIFY(doc.elements.size() >= 1);
     QVERIFY(std::holds_alternative<RtfParagraph>(doc.elements[0]));
-    const auto& para = std::get<RtfParagraph>(doc.elements[0]);
-    for (const auto& run : para.runs) {
+    const RtfParagraph& para = std::get<RtfParagraph>(doc.elements[0]);
+    for (const RtfRun& run : para.runs) {
         if (!run.text.empty()) {
             QCOMPARE(run.format.highlightIndex, 2);
         }
@@ -480,12 +499,12 @@ void TestSemanticComparison::ConsecutiveHighlightIndex() {
 
 void TestSemanticComparison::ConsecutiveHighlightIndexWithText() {
     // \highlight1 A\highlight2 B — two separate runs with different highlight colors
-    auto doc = RtfParser{}.Parse(R"({\rtf1\ansi\deff0{\highlight1 First \highlight2 Second}\highlight0\par})");
+    RtfDocument doc = RtfParser{}.Parse(R"({\rtf1\ansi\deff0{\highlight1 First \highlight2 Second}\highlight0\par})");
     QVERIFY(doc.elements.size() >= 1);
     QVERIFY(std::holds_alternative<RtfParagraph>(doc.elements[0]));
-    const auto& para = std::get<RtfParagraph>(doc.elements[0]);
+    const RtfParagraph& para = std::get<RtfParagraph>(doc.elements[0]);
     bool foundH1 = false, foundH2 = false;
-    for (const auto& run : para.runs) {
+    for (const RtfRun& run : para.runs) {
         if (run.text.find("First") != std::string::npos && run.text.find("Second") == std::string::npos) {
             QCOMPARE(run.format.highlightIndex, 1);
             foundH1 = true;
@@ -752,12 +771,12 @@ void TestSemanticComparison::UnknownTags() {
 void TestSemanticComparison::EscapedBackslash() {
     // \\ produces a literal backslash character
     std::string rtfA = R"({\rtf1\ansi\deff0 Path: C:\\Users\\test\par})";
-    auto doc = RtfParser{}.Parse(rtfA);
+    RtfDocument doc = RtfParser{}.Parse(rtfA);
     QVERIFY(doc.elements.size() >= 1);
     QVERIFY(std::holds_alternative<RtfParagraph>(doc.elements[0]));
-    const auto& para = std::get<RtfParagraph>(doc.elements[0]);
+    const RtfParagraph& para = std::get<RtfParagraph>(doc.elements[0]);
     bool found = false;
-    for (const auto& run : para.runs) {
+    for (const RtfRun& run : para.runs) {
         if (run.text.find("C:\\Users\\test") != std::string::npos) {
             found = true;
             break;
@@ -769,12 +788,12 @@ void TestSemanticComparison::EscapedBackslash() {
 void TestSemanticComparison::EscapedBackslashWithBraces() {
     // \\{ and \\} produce literal \{ and \} (not backslash + group delimiter)
     std::string rtfA = R"({\rtf1\ansi\deff0 Set: K[x]\\{0\\}\par})";
-    auto doc = RtfParser{}.Parse(rtfA);
+    RtfDocument doc = RtfParser{}.Parse(rtfA);
     QVERIFY(doc.elements.size() >= 1);
     QVERIFY(std::holds_alternative<RtfParagraph>(doc.elements[0]));
-    const auto& para = std::get<RtfParagraph>(doc.elements[0]);
+    const RtfParagraph& para = std::get<RtfParagraph>(doc.elements[0]);
     bool found = false;
-    for (const auto& run : para.runs) {
+    for (const RtfRun& run : para.runs) {
         if (run.text.find("K[x]\\{0\\}") != std::string::npos) {
             found = true;
             break;
@@ -786,7 +805,7 @@ void TestSemanticComparison::EscapedBackslashWithBraces() {
 void TestSemanticComparison::EscapedBackslashRoundtrip() {
     // RTF with \\ should roundtrip: parse → save → parse should yield identical structure
     std::string rtfA = R"({\rtf1\ansi\deff0 Path: C:\\Users\\test\par})";
-    auto doc = RtfParser{}.Parse(rtfA);
+    RtfDocument doc = RtfParser{}.Parse(rtfA);
     QVERIFY(doc.elements.size() >= 1);
     AssertRtfIdentical(rtfA, rtfA);
 }
@@ -796,7 +815,7 @@ void TestSemanticComparison::EmptyParagraphsPreserved() {
     // The parser must preserve the empty paragraph; both \par tokens
     // produce distinct paragraphs in the element list.
     std::string rtf = R"({\rtf1\ansi\deff0 Para1\par\par Para3\par})";
-    auto doc = RtfParser{}.Parse(rtf);
+    RtfDocument doc = RtfParser{}.Parse(rtf);
     QCOMPARE(doc.elements.size(), 3u);
     QVERIFY(std::holds_alternative<RtfParagraph>(doc.elements[0]));
     QVERIFY(std::holds_alternative<RtfParagraph>(doc.elements[1]));
@@ -811,15 +830,15 @@ void TestSemanticComparison::WhitespaceAfterToggleOff() {
     // is consumed as the RTF delimiter (per spec), so one space
     // remains as content.
     std::string rtf = R"({\rtf1\ansi\deff0 Test \b bold\b0  regular\par})";
-    auto doc = RtfParser{}.Parse(rtf);
+    RtfDocument doc = RtfParser{}.Parse(rtf);
     QVERIFY(doc.elements.size() >= 1);
     QVERIFY(std::holds_alternative<RtfParagraph>(doc.elements[0]));
-    const auto& para = std::get<RtfParagraph>(doc.elements[0]);
+    const RtfParagraph& para = std::get<RtfParagraph>(doc.elements[0]);
     QVERIFY(para.runs.size() >= 3);
 
     // Find the "regular" run — it should start with a space
     bool foundRegularWithSpace = false;
-    for (const auto& run : para.runs) {
+    for (const RtfRun& run : para.runs) {
         if (run.text.find("regular") != std::string::npos) {
             QVERIFY(!run.text.empty());
             QVERIFY(run.text[0] == ' ');
@@ -832,15 +851,15 @@ void TestSemanticComparison::WhitespaceAfterToggleOff() {
 void TestSemanticComparison::UlNone() {
     // \ulnone must turn off underline, not turn it on
     std::string rtf = R"({\rtf1\ansi\deff0 Text {\ul underlined\ulnone} normal\par})";
-    auto doc = RtfParser{}.Parse(rtf);
+    RtfDocument doc = RtfParser{}.Parse(rtf);
     QVERIFY(doc.elements.size() >= 1);
     QVERIFY(std::holds_alternative<RtfParagraph>(doc.elements[0]));
-    const auto& para = std::get<RtfParagraph>(doc.elements[0]);
+    const RtfParagraph& para = std::get<RtfParagraph>(doc.elements[0]);
     QVERIFY(para.runs.size() >= 3);
 
     bool foundUnderlined = false;
     bool foundNormal = false;
-    for (const auto& run : para.runs) {
+    for (const RtfRun& run : para.runs) {
         if (run.text.find("underlined") != std::string::npos) {
             QVERIFY(run.format.underline);
             foundUnderlined = true;
@@ -865,13 +884,13 @@ void TestSemanticComparison::UcSkipChars() {
     // \uc2\u252 ?? — the two fallback bytes after \u252 should be skipped
     // without being treated as content. \u252 is ì (Latin small i with grave).
     // The fallback "???" here is 2 bytes that should be consumed.
-    auto doc = RtfParser{}.Parse(R"({\rtf1\ansi\deff0\uc2\u252 AB\par})");
+    RtfDocument doc = RtfParser{}.Parse(R"({\rtf1\ansi\deff0\uc2\u252 AB\par})");
     QCOMPARE(doc.elements.size(), 1u);
     QVERIFY(std::holds_alternative<RtfParagraph>(doc.elements[0]));
-    const auto& para = std::get<RtfParagraph>(doc.elements[0]);
+    const RtfParagraph& para = std::get<RtfParagraph>(doc.elements[0]);
     // The fallback bytes "AB" should have been skipped — no content after the char
     // Only the Unicode char should be in the text, no "AB"
-    for (const auto& run : para.runs) {
+    for (const RtfRun& run : para.runs) {
         QVERIFY(run.text.find("AB") == std::string::npos);
     }
 }
@@ -881,12 +900,12 @@ void TestSemanticComparison::UcSkipCharsGroupScoped() {
     // \u252 AB — \uc2 skips "AB" (2 bytes)
     // \u33C — \uc1 skips "C" (1 byte)
     std::string rtfA = R"({\rtf1\ansi\deff0\uc2\u252 AB {\uc1\u33C}\par})";
-    auto docA = RtfParser{}.Parse(rtfA);
+    RtfDocument docA = RtfParser{}.Parse(rtfA);
     // "AB" should be skipped (2 bytes), "C" should be skipped (1 byte)
     // Only the two Unicode chars should appear
     QCOMPARE(docA.elements.size(), 1u);
-    const auto& para = std::get<RtfParagraph>(docA.elements[0]);
-    for (const auto& run : para.runs) {
+    const RtfParagraph& para = std::get<RtfParagraph>(docA.elements[0]);
+    for (const RtfRun& run : para.runs) {
         QVERIFY(run.text.find("AB") == std::string::npos);
         QVERIFY(run.text.find("C") == std::string::npos);
     }
@@ -895,12 +914,12 @@ void TestSemanticComparison::UcSkipCharsGroupScoped() {
 void TestSemanticComparison::StarGroupSkippedSilently() {
     // Unknown star-prefixed groups like {\*\unknownword ...} should be
     // silently skipped — not recorded as unknown tags
-    auto doc = RtfParser{}.Parse(R"({\rtf1\ansi\deff0{\*\unknownword garbage} Text\par})");
+    RtfDocument doc = RtfParser{}.Parse(R"({\rtf1\ansi\deff0{\*\unknownword garbage} Text\par})");
     QVERIFY(doc.unknownTags.empty());
     QCOMPARE(doc.elements.size(), 1u);
     QVERIFY(std::holds_alternative<RtfParagraph>(doc.elements[0]));
-    const auto& para = std::get<RtfParagraph>(doc.elements[0]);
-    for (const auto& run : para.runs) {
+    const RtfParagraph& para = std::get<RtfParagraph>(doc.elements[0]);
+    for (const RtfRun& run : para.runs) {
         if (run.text.find("Text") != std::string::npos) return;
     }
     QFAIL("Text content not found");
@@ -908,22 +927,22 @@ void TestSemanticComparison::StarGroupSkippedSilently() {
 
 void TestSemanticComparison::NegativeArgNoSpace() {
     // \li-500 should be parsed as negative indent (-500 twips)
-    auto doc = RtfParser{}.Parse(R"({\rtf1\ansi\deff0\li-500 Text\par})");
+    RtfDocument doc = RtfParser{}.Parse(R"({\rtf1\ansi\deff0\li-500 Text\par})");
     QCOMPARE(doc.elements.size(), 1u);
     QVERIFY(std::holds_alternative<RtfParagraph>(doc.elements[0]));
-    const auto& para = std::get<RtfParagraph>(doc.elements[0]);
+    const RtfParagraph& para = std::get<RtfParagraph>(doc.elements[0]);
     QCOMPARE(para.format.leftIndent, -500);
 }
 
 void TestSemanticComparison::NegativeArgUnicode() {
     // \u-500 should normalize to 65036 (0xFE0C) via 65536-500
-    auto doc = RtfParser{}.Parse(R"({\rtf1\ansi\deff0\uc0\u-500 Text\par})");
+    RtfDocument doc = RtfParser{}.Parse(R"({\rtf1\ansi\deff0\uc0\u-500 Text\par})");
     QCOMPARE(doc.elements.size(), 1u);
     QVERIFY(std::holds_alternative<RtfParagraph>(doc.elements[0]));
-    const auto& para = std::get<RtfParagraph>(doc.elements[0]);
+    const RtfParagraph& para = std::get<RtfParagraph>(doc.elements[0]);
     // \uc0 means no fallback bytes to skip, so "Text" is content
     bool found = false;
-    for (const auto& run : para.runs) {
+    for (const RtfRun& run : para.runs) {
         if (run.text.find("Text") != std::string::npos) found = true;
     }
     QVERIFY(found);
@@ -975,7 +994,7 @@ void TestSemanticComparison::TableWithLeadingEmptyCell() {
     // Per the RTF grammar a cell is "<textpar>+ \cell", so a canonical empty
     // cell is "\intbl \cell". This pins the 2-cell [empty, B] result.
     std::string rtf = R"({\rtf1\ansi\deff0{\trowd \cellx2000 \cellx4000 \intbl \cell \intbl B\cell \row}})";
-    auto doc = RtfParser{}.Parse(rtf);
+    RtfDocument doc = RtfParser{}.Parse(rtf);
     QCOMPARE(doc.elements.size(), 1u);
     QVERIFY(std::holds_alternative<RtfTableRowEntry>(doc.elements[0]));
     const auto& row = std::get<RtfTableRowEntry>(doc.elements[0]);
@@ -988,7 +1007,7 @@ void TestSemanticComparison::TableWithLeadingEmptyCell() {
 void TestSemanticComparison::TableWithMiddleEmptyCell() {
     // Canonical middle empty cell: [A, empty, C]
     std::string rtf = R"({\rtf1\ansi\deff0{\trowd \cellx1000 \cellx2000 \cellx3000 \intbl A\cell \intbl \cell \intbl C\cell \row}})";
-    auto doc = RtfParser{}.Parse(rtf);
+    RtfDocument doc = RtfParser{}.Parse(rtf);
     QCOMPARE(doc.elements.size(), 1u);
     QVERIFY(std::holds_alternative<RtfTableRowEntry>(doc.elements[0]));
     const auto& row = std::get<RtfTableRowEntry>(doc.elements[0]);
@@ -1028,7 +1047,7 @@ void TestSemanticComparison::SameCellShadingColorDifferentIndex() {
 
 void TestSemanticComparison::TableOrderingParagraphTableParagraph() {
     std::string rtf = R"({\rtf1\ansi\deff0 Para A\par{\trowd \cellx2000 \intbl T\cell \row}Para B\par})";
-    auto doc = RtfParser{}.Parse(rtf);
+    RtfDocument doc = RtfParser{}.Parse(rtf);
     QCOMPARE(doc.elements.size(), 3u);
     QVERIFY(std::holds_alternative<RtfParagraph>(doc.elements[0]));
     QVERIFY(std::holds_alternative<RtfTableRowEntry>(doc.elements[1]));
@@ -1037,7 +1056,7 @@ void TestSemanticComparison::TableOrderingParagraphTableParagraph() {
 
 void TestSemanticComparison::TableOrderingPTPTP() {
     std::string rtf = R"({\rtf1\ansi\deff0 P1\par{\trowd \cellx2000 \intbl T1\cell \row}P2\par{\trowd \cellx3000 \intbl T2\cell \row}P3\par})";
-    auto doc = RtfParser{}.Parse(rtf);
+    RtfDocument doc = RtfParser{}.Parse(rtf);
     QCOMPARE(doc.elements.size(), 5u);
     QVERIFY(std::holds_alternative<RtfParagraph>(doc.elements[0]));
     QVERIFY(std::holds_alternative<RtfTableRowEntry>(doc.elements[1]));
@@ -1192,14 +1211,14 @@ void TestSemanticComparison::DeftabNestedGroupReverted() {
 void TestSemanticComparison::HyperlinkExternalUrl() {
     // Parse a field group with HYPERLINK instruction
     std::string rtf = R"({\rtf1\ansi\deff0{\field{\*\fldinst HYPERLINK "https://example.com"}{\*\fldrslt Click here}}\par})";
-    auto doc = RtfParser{}.Parse(rtf);
+    RtfDocument doc = RtfParser{}.Parse(rtf);
     QCOMPARE(doc.elements.size(), 1u);
     QVERIFY(std::holds_alternative<RtfParagraph>(doc.elements[0]));
-    const auto& para = std::get<RtfParagraph>(doc.elements[0]);
+    const RtfParagraph& para = std::get<RtfParagraph>(doc.elements[0]);
     QVERIFY(para.runs.size() >= 1);
     // Find the run with "Click here" text and verify it has anchor format
     bool found = false;
-    for (const auto& run : para.runs) {
+    for (const RtfRun& run : para.runs) {
         if (run.text.find("Click here") != std::string::npos) {
             QVERIFY(run.format.isAnchor);
             QCOMPARE(run.format.anchorHref, "https://example.com");
@@ -1212,11 +1231,11 @@ void TestSemanticComparison::HyperlinkExternalUrl() {
 void TestSemanticComparison::HyperlinkInternalBookmark() {
     // Parse a field group with internal bookmark link
     std::string rtf = R"({\rtf1\ansi\deff0{\field{\*\fldinst HYPERLINK "#MyBookmark"}{\*\fldrslt Go to section}}\par})";
-    auto doc = RtfParser{}.Parse(rtf);
+    RtfDocument doc = RtfParser{}.Parse(rtf);
     QCOMPARE(doc.elements.size(), 1u);
-    const auto& para = std::get<RtfParagraph>(doc.elements[0]);
+    const RtfParagraph& para = std::get<RtfParagraph>(doc.elements[0]);
     bool found = false;
-    for (const auto& run : para.runs) {
+    for (const RtfRun& run : para.runs) {
         if (run.text.find("Go to section") != std::string::npos) {
             QVERIFY(run.format.isAnchor);
             QCOMPARE(run.format.anchorHref, "#MyBookmark");
@@ -1243,11 +1262,11 @@ void TestSemanticComparison::HyperlinkDifferentUrl() {
 void TestSemanticComparison::HyperlinkWithBold() {
     // Hyperlink with bold formatting inside fldrslt
     std::string rtf = R"({\rtf1\ansi\deff0{\field{\*\fldinst HYPERLINK "https://example.com"}{\*\fldrslt{\b Bold link}}}}\par})";
-    auto doc = RtfParser{}.Parse(rtf);
+    RtfDocument doc = RtfParser{}.Parse(rtf);
     QCOMPARE(doc.elements.size(), 1u);
-    const auto& para = std::get<RtfParagraph>(doc.elements[0]);
+    const RtfParagraph& para = std::get<RtfParagraph>(doc.elements[0]);
     bool found = false;
-    for (const auto& run : para.runs) {
+    for (const RtfRun& run : para.runs) {
         if (run.text.find("Bold link") != std::string::npos) {
             QVERIFY(run.format.isAnchor);
             QVERIFY(run.format.bold);
@@ -1301,10 +1320,10 @@ void TestSemanticComparison::SemanticHighlight() {
 }
 
 void TestSemanticComparison::NegativeFirstLineIndent() {
-    auto doc = RtfParser{}.Parse(R"({\rtf1\ansi\deff0\fi-200 Text\par})");
+    RtfDocument doc = RtfParser{}.Parse(R"({\rtf1\ansi\deff0\fi-200 Text\par})");
     QCOMPARE(doc.elements.size(), 1u);
     QVERIFY(std::holds_alternative<RtfParagraph>(doc.elements[0]));
-    const auto& para = std::get<RtfParagraph>(doc.elements[0]);
+    const RtfParagraph& para = std::get<RtfParagraph>(doc.elements[0]);
     QCOMPARE(para.format.firstLineIndent, -200);
 }
 
@@ -1318,13 +1337,13 @@ void TestSemanticComparison::UnicodeCharIdenticalToLiteral() {
 void TestSemanticComparison::HexEscapeControlCharPresent() {
     // \'1c is the hex escape for 0x1C — must produce text with that character
     std::string rtf = R"({\rtf1\ansi\deff0 \'1c\par})";
-    auto doc = RtfParser{}.Parse(rtf);
+    RtfDocument doc = RtfParser{}.Parse(rtf);
     QCOMPARE(doc.elements.size(), 1u);
     QVERIFY(std::holds_alternative<RtfParagraph>(doc.elements[0]));
-    const auto& para = std::get<RtfParagraph>(doc.elements[0]);
+    const RtfParagraph& para = std::get<RtfParagraph>(doc.elements[0]);
     QVERIFY(!para.runs.empty());
     std::string text;
-    for (const auto& run : para.runs) text += run.text;
+    for (const RtfRun& run : para.runs) text += run.text;
     QVERIFY(!text.empty());
     QCOMPARE(static_cast<unsigned char>(text[0]), 0x1c);
 }
@@ -1341,6 +1360,84 @@ void TestSemanticComparison::HexEscapeEquivalentToUnicode() {
     std::string rtfHex = R"({\rtf1\ansi\deff0 \'1c\par})";
     std::string rtfUnicode = R"({\rtf1\ansi\deff0 \u28?\par})";
     AssertRtfIdentical(rtfHex, rtfUnicode);
+}
+
+void TestSemanticComparison::ListnameQuotedStringSkipped() {
+    // \listname is a destination: the quoted name must be skipped whole —
+    // a \list inside the name must not reset the list id
+    std::string rtf = R"({\rtf1\ansi\deff0{\listtable{\list\listid1\listname"Q\list R"}\listlevel{\levelnfc23}}}\listid1\listlevel0 Item\par})";
+    RtfDocument doc = RtfParser{}.Parse(rtf);
+    QVERIFY(doc.unknownTags.empty());
+    QCOMPARE(doc.elements.size(), 1u);
+    const RtfParagraph& para = std::get<RtfParagraph>(doc.elements[0]);
+    QCOMPARE(para.listId, 1);
+    QCOMPARE(para.listStyle, RtfListStyle::Disc);
+}
+
+// Imported documents start with an empty block (document->clear() leaves one);
+// find the block carrying the imported text.
+static QTextBlock FindTextBlock(QTextDocument* doc, const QString& text) {
+    for (QTextBlock b = doc->begin(); b.isValid(); b = b.next())
+        if (b.text() == text) return b;
+    return QTextBlock();
+}
+
+void TestSemanticComparison::TwipsUnitsImportMargins() {
+    Rte::RichTextEdit editor;
+    editor.Load(R"({\rtf1\ansi\deff0\li720\fi360\ri240\sb120\sa60 Text\par})", Rte::FormatMode::Rtf);
+    QTextBlock block = FindTextBlock(editor.document(), "Text");
+    QVERIFY(block.isValid());
+    QTextBlockFormat fmt = block.blockFormat();
+    QCOMPARE(static_cast<double>(fmt.leftMargin()), 36.0);
+    QCOMPARE(static_cast<int>(fmt.indent()), 18);
+    QCOMPARE(static_cast<double>(fmt.rightMargin()), 12.0);
+    QCOMPARE(static_cast<double>(fmt.topMargin()), 6.0);
+    QCOMPARE(static_cast<double>(fmt.bottomMargin()), 3.0);
+}
+
+void TestSemanticComparison::TwipsUnitsImportTabStop() {
+    Rte::RichTextEdit editor;
+    editor.Load(R"({\rtf1\ansi\deff0\tqj\tx1440 Text\par})", Rte::FormatMode::Rtf);
+    QTextBlock block = FindTextBlock(editor.document(), "Text");
+    QVERIFY(block.isValid());
+    const QList<QTextOption::Tab> tabs = block.blockFormat().tabPositions();
+    QCOMPARE(tabs.size(), 1);
+    QCOMPARE(static_cast<double>(tabs.first().position), 72.0);
+}
+
+void TestSemanticComparison::TwipsUnitsImportCellPadding() {
+    Rte::RichTextEdit editor;
+    editor.Load(R"({\rtf1\ansi\deff0{\trowd\clpadl108\cellx720\intbl A\cell\row}\par})", Rte::FormatMode::Rtf);
+    QTextFrame* root = editor.document()->rootFrame();
+    QTextTable* table = nullptr;
+    for (QTextFrame::iterator it = root->begin(); it != root->end() && table == nullptr; ++it)
+        table = qobject_cast<QTextTable*>(it.currentFrame());
+    QVERIFY(table != nullptr);
+    QTextTableCell cell = table->cellAt(0, 0);
+    QVERIFY(cell.isValid());
+    QTextTableCellFormat cf = cell.format().toTableCellFormat();
+    QCOMPARE(static_cast<double>(cf.leftPadding()), 5.4);
+}
+
+void TestSemanticComparison::TwipsUnitsExportMargins() {
+    Rte::RichTextEdit editor;
+    editor.setPlainText("Text");
+    QTextCursor cursor(editor.document());
+    cursor.select(QTextCursor::BlockUnderCursor);
+    QTextBlockFormat fmt;
+    fmt.setLeftMargin(36.0);
+    fmt.setRightMargin(12.0);
+    cursor.setBlockFormat(fmt);
+    RtfDocument doc = RtfParser{}.Parse(editor.Save(Rte::FormatMode::Rtf));
+    const RtfParagraph& para = std::get<RtfParagraph>(doc.elements.front());
+    QCOMPARE(para.format.leftIndent, 720);
+    QCOMPARE(para.format.rightIndent, 240);
+}
+
+void TestSemanticComparison::DefaultDeftabTwips() {
+    // RTF 1.9.1 spec: default tab stop is 720 twips when \deftab is absent
+    RtfDocument doc = RtfParser{}.Parse(R"({\rtf1\ansi\deff0 Text\par})");
+    QCOMPARE(doc.defaultTabStopTwips, 720);
 }
 
 static int RunTest(int argc, char **argv) {

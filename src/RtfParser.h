@@ -56,6 +56,7 @@ private:
     void ParseFldRslt();
     void ProcessControlWord(const std::string& word, int arg);
     void AccumulateLiteral(char c);
+    void AppendRun(std::string text, const RtfRunFormat& format);
     void FinalizeRun();
     void AppendUtf8(uint32_t cp);
     static std::string UnescapeRtfString(const std::string& s);
@@ -65,8 +66,6 @@ private:
     RtfParagraph _currentParagraph;
     InputReader _input;
     std::string _literalText;
-    bool _skipLeadingWsTrim = false;
-    int _codePage = 1252;
     FormatScopes _scopes;
     ListState _list;
 
@@ -74,7 +73,6 @@ private:
     int _groupDepth = 0;
 
     // Field parsing state
-    bool _inFieldRslt = false;
     std::string _fieldAnchorHref;
 };
 

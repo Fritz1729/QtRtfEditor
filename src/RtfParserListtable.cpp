@@ -62,8 +62,14 @@ void ParseListtableControl(InputReader& input,
             input.SkipAs('}');
         }
     } else if (word == "listname") {
+        // Destination with a quoted string argument — skip it as a whole so
+        // quotes, braces and backslashes inside the name stay literal
         while (!input.IsEof() && !input.PeekIs('"')) input.Advance();
+        if (input.IsEof()) return;
+        input.Advance();  // opening quote
         while (!input.IsEof() && !input.PeekIs('"')) input.Advance();
+        if (input.IsEof()) return;
+        input.Advance();  // closing quote
     }
 }
 

@@ -10,10 +10,8 @@
 
 #include <algorithm>
 #include <iterator>
-#include <sstream>
 #include <cctype>
 #include <cstring>
-#include <map>
 #include <stdexcept>
 #include <string_view>
 
@@ -23,16 +21,13 @@ namespace Rte {
 
 RtfDocument RtfParser::Parse(const string& rtf, int codePage) {
     _doc = RtfDocument{};
-    _codePage = codePage;
     _doc.codePage = codePage;
     _input = InputReader(rtf);
     _literalText.clear();
-    _skipLeadingWsTrim = false;
     _tableParser.Reset();
     _currentParagraph = RtfParagraph{};
     _scopes = FormatScopes{};
     _list = ListState{};
-    _inFieldRslt = false;
     _fieldAnchorHref.clear();
 
     Parse();
@@ -60,10 +55,6 @@ void RtfParser::Dispatch(const RtfControl& ctrl, int arg) {
         FinalizeRun();
         // arg < 0 = no argument provided → treat as on
         bool on = (arg >= 0) ? (arg != 0) : true;
-        // Preserve leading whitespace after toggle-OFF (e.g. \b0),
-        // but trim it after toggle-ON (e.g. \b) since it's just
-        // whitespace inside a formatted group.
-        _skipLeadingWsTrim = !on;
         const RtfControl::CharProp prop = ctrl.value.charProp;
         switch (prop) {
         case RtfControl::CharProp::Bold:
@@ -185,7 +176,7 @@ void RtfParser::Dispatch(const RtfControl& ctrl, int arg) {
     }
     case RtfControl::Action::SetUlStyle: {
         FinalizeRun();
-        const auto style = static_cast<RtfUnderlineStyle>(ctrl.value.raw);
+        const RtfUnderlineStyle style = static_cast<RtfUnderlineStyle>(ctrl.value.raw);
         if (style == RtfUnderlineStyle::NoUnderline) {
             _scopes.format.get().underlineStyle = RtfUnderlineStyle::NoUnderline;
             _scopes.format.get().underline = false;
@@ -222,7 +213,6 @@ void RtfParser::Dispatch(const RtfControl& ctrl, int arg) {
         if (strcmp(ctrl.keyword, "plain") == 0) {
             FinalizeRun();
             _scopes.format.get() = RtfRunFormat{};
-            _skipLeadingWsTrim = false;
             return;
         }
         if (strcmp(ctrl.keyword, "uc") == 0) {
@@ -271,10 +261,10 @@ void RtfParser::Dispatch(const RtfControl& ctrl, int arg) {
         }
         break;
     case RtfControl::Action::FieldControl:
-         break;
-      case RtfControl::Action::SpecialChar:
-          AppendUtf8(ctrl.value.specialChar);
-          break;
+        break;
+    case RtfControl::Action::SpecialChar:
+        AppendUtf8(ctrl.value.specialChar);
+        break;
     case RtfControl::Action::Unknown:
         break;
     }
@@ -285,7 +275,6 @@ void RtfParser::HandleParagraph() {
         _tableParser.FlushOnParagraph();
     }
     FinalizeRun();
-    _skipLeadingWsTrim = false;
     FlushCurrentParagraph();
     // Create paragraph for content that follows.
     // \par resets tab stops and list state (paragraph-local) but preserves
@@ -319,7 +308,7 @@ void RtfParser::Parse() {
         if (c == '{') {
             ParseGroup();
         } else if (c == '}') {
-            // Group closing — handled by parseGroup
+            // Group closing — handled by ParseGroup
             break;
         } else if (c == '\\') {
             ParseControl();
@@ -457,7 +446,7 @@ void RtfParser::ParseControl() {
             if (!_input.IsEof() && _input.PeekIs(' ')) _input.SkipAs(' ');
         } else {
             ParseControlWord();
-            // parseControlWord already consumes the delimiter
+            // ParseControlWord already consumes the delimiter
         }
     } else if (c == '~') {
         // Non-breaking space
@@ -536,7 +525,6 @@ void RtfParser::ParseUnicodeEscape() {
 void RtfParser::ParseField() {
     // {\field{\*\fldinst HYPERLINK "URL"}{\*\fldrslt display text}}
     _fieldAnchorHref.clear();
-    _inFieldRslt = false;
 
     while (!_input.IsEof() && !_input.PeekIs('}')) {
         _input.CheckIteration();
@@ -582,14 +570,9 @@ void RtfParser::ParseField() {
             runFmt.isAnchor = true;
             runFmt.anchorHref = savedHref;
         }
-        if (_tableParser.InCell()) {
-            _tableParser.MutableCellRuns().emplace_back(savedText, runFmt);
-        } else {
-            _currentParagraph.runs.emplace_back(savedText, runFmt);
-        }
+        AppendRun(savedText, runFmt);
     }
 
-    _inFieldRslt = false;
     _fieldAnchorHref.clear();
 }
 
@@ -664,7 +647,6 @@ void RtfParser::ParseFldInst() {
 void RtfParser::ParseFldRslt() {
     // {\*\fldrslt display text}
     // Parse content as normal text, but apply anchor format to all runs
-    _inFieldRslt = true;
     if (!_fieldAnchorHref.empty()) {
         _scopes.format.get().isAnchor = true;
         _scopes.format.get().anchorHref = _fieldAnchorHref;
@@ -674,7 +656,6 @@ void RtfParser::ParseFldRslt() {
     Parse();
 
     _input.SkipAs('}');
-    _inFieldRslt = false;
 }
 
 string RtfParser::UnescapeRtfString(const string& s) {
@@ -706,7 +687,7 @@ void RtfParser::ProcessControlWord(const string& word, int arg) {
     // Star prefix: only meaningful as part of destination {\*\word}
     if (word == "*") return;
 
-    auto* ctrl = FindControl(word.c_str());
+    const RtfControl* ctrl = FindControl(word.c_str());
     if (ctrl) {
         Dispatch(*ctrl, arg);
     } else {
@@ -720,14 +701,17 @@ void RtfParser::AccumulateLiteral(char c) {
     _input.Advance();
 }
 
+void RtfParser::AppendRun(std::string text, const RtfRunFormat& format) {
+    if (_tableParser.InCell()) {
+        _tableParser.MutableCellRuns().emplace_back(std::move(text), format);
+    } else {
+        _currentParagraph.runs.emplace_back(std::move(text), format);
+    }
+}
+
 void RtfParser::FinalizeRun() {
     if (_literalText.empty()) return;
-
-    if (_tableParser.InCell()) {
-        _tableParser.FinalizeRunInCell(std::move(_literalText), _scopes.format.get());
-    } else {
-        _currentParagraph.runs.emplace_back(std::move(_literalText), _scopes.format.get());
-    }
+    AppendRun(std::move(_literalText), _scopes.format.get());
 }
 
 void RtfParser::AppendUtf8(uint32_t cp) {

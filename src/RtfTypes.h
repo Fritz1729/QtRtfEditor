@@ -185,11 +185,10 @@ inline int EffectiveCellPadding(int cellPad, int rowPad) {
 struct BorderValues { int width; BorderStyle style; int color; };
 
 // Unit conversion constants
-constexpr double kTwipsToHalfPt = 20.0;
 constexpr double kHalfPtToPoint = 2.0;
 constexpr double kExpndToEm = 20.0;
 constexpr double kDpiToPoints = 96.0 / 72.0;
-constexpr int kDefaultTabStopTwips = 180;
+constexpr int kDefaultTabStopTwips = 720;
 
 struct TabStop {
     int position;
@@ -258,7 +257,7 @@ struct RtfParagraph {
     RtfListStyle listStyle = RtfListStyle::None;
     int listIndent = 0;
     int defaultFontIndex = 0;
-    int defaultTabStopTwips = 180;
+    int defaultTabStopTwips = kDefaultTabStopTwips;
     std::string pntextRtf;
 
     bool operator==(const RtfParagraph& other) const = default;
@@ -278,12 +277,11 @@ struct RtfTableRowEntry {
 
 struct RtfDocument {
     int defaultFontIndex = 0;
-    int defaultFontSize = 0;
     int defaultLangId = 0;
     int viewKind = 0;
     int ucByteCount = 1;
     int codePage = 1252;
-    int defaultTabStopTwips = 180;
+    int defaultTabStopTwips = kDefaultTabStopTwips;
     std::vector<RtfColorEntry> colors;
     std::vector<RtfFontEntry> fonts;
     std::vector<std::variant<RtfParagraph, RtfTableRowEntry, RtfImage>> elements;

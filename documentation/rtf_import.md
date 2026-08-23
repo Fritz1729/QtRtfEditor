@@ -73,12 +73,12 @@ ImportRtf()
 | RTF Property | Qt API | Notes |
 |-------------|--------|-------|
 | `alignment` | `setAlignment(...)` | `Qt::Alignment` stored directly |
-| `leftIndent` | `setLeftMargin(indent / 2.0)` | Twips to points |
-| `firstLineIndent` | `setIndent(indent / 2.0)` | Twips to points |
-| `rightIndent` | `setRightMargin(indent / 2.0)` | Twips to points |
-| `spaceBefore` | `setTopMargin(val / 2.0)` | Twips to points |
-| `spaceAfter` | `setBottomMargin(val / 2.0)` | Twips to points |
-| `lineHeight` | `setLineHeight(val / 2.0, FixedHeight)` | Twips to points |
+| `leftIndent` | `setLeftMargin(indent / 20.0)` | Twips to points |
+| `firstLineIndent` | `setIndent(indent / 20.0)` | Twips to points |
+| `rightIndent` | `setRightMargin(indent / 20.0)` | Twips to points |
+| `spaceBefore` | `setTopMargin(val / 20.0)` | Twips to points |
+| `spaceAfter` | `setBottomMargin(val / 20.0)` | Twips to points |
+| `lineHeight` | `setLineHeight(val / 20.0, FixedHeight)` | Twips to points |
 | `slMult` | `setProperty(UserPropSlMult, N)` | Stored as block user property for roundtrip |
 | `tabStops` | `setTabPositions(...)` | Center/Right preserved; Decimal mapped to Left (lossy) |
 
@@ -104,7 +104,7 @@ Tables are accumulated in a `tableRows` vector, then flushed when a non-table el
 2. Create `QTextTable` with constraints from `\cellx` positions
 3. For each cell, apply `QTextTableCellFormat` with vertical alignment, padding, and borders
 4. Cell borders take precedence; fall back to row borders if cell border is not set
-5. Padding uses `max(cellPad, rowPad) / 2.0` (twips to points)
+5. Padding uses `max(cellPad, rowPad) / 20.0` (twips to points)
 
 ## Image Handling
 

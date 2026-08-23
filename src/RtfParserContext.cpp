@@ -16,7 +16,7 @@ void SkipGroup(InputReader& input) {
 }
 
 bool HasNonWhitespaceText(const std::vector<RtfRun>& runs) {
-    for (const auto& run : runs)
+    for (const RtfRun& run : runs)
         for (char c : run.text)
             if (!std::isspace(static_cast<unsigned char>(c))) return true;
     return false;
@@ -50,7 +50,7 @@ std::pair<std::string, int> ParseControlWordWithArg(InputReader& input) {
         arg = -arg;
         hasArg = true;
     }
-    input.ConsumeControlDelimiter(arg, hasArg);
+    input.ConsumeControlDelimiter(hasArg);
     return {word, arg};
 }
 

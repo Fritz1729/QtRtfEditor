@@ -60,7 +60,6 @@ constexpr TableSide CtrlWordToSide(RtfControl::TableCtrlWord ctrl) {
 } // namespace
 
 bool TableParser::InTable() const { return _inTable; }
-bool TableParser::InRow() const { return _inRow; }
 bool TableParser::InCell() const { return _inCell; }
 
 void TableParser::Reset() {
@@ -144,7 +143,7 @@ void TableParser::HandleControl(RtfControl::TableCtrlWord ctrl, int arg) {
         break;
 
     case RtfControl::TableCtrlWord::BrdrSolid:
-        _pendingBorder.style = 1;
+        _pendingBorder.style = BorderStyle::Solid;
         break;
 
     case RtfControl::TableCtrlWord::BrdrWidth:
@@ -159,11 +158,11 @@ void TableParser::HandleControl(RtfControl::TableCtrlWord ctrl, int arg) {
         break;
 
     case RtfControl::TableCtrlWord::BrdrNone:
-        _pendingBorder.style = 0;
+        _pendingBorder.style = BorderStyle::None;
         break;
 
     case RtfControl::TableCtrlWord::BrdrDashed:
-        _pendingBorder.style = 2;
+        _pendingBorder.style = BorderStyle::Dashed;
         break;
 
     case RtfControl::TableCtrlWord::ClPadLeft:
@@ -211,29 +210,16 @@ void TableParser::HandleControl(RtfControl::TableCtrlWord ctrl, int arg) {
     }
 }
 
-void TableParser::FinalizeRunInCell(std::string&& text, const RtfRunFormat& format) {
-    _currentCellRuns.emplace_back(std::move(text), format);
-}
-
 void TableParser::CloseCell() {
     ApplyPendingBorder();
     AddCurrentCellToRow();
 }
 
 void TableParser::FlushOnParagraph() {
-    if (!_inTable || !_inRow) {
-        _inTable = false;
-        _inRow = false;
-        _inCell = false;
-        _currentCellIndex = 0;
-        _currentRow = {};
-        return;
+    if (_inTable && _inRow) {
+        EmitTableRow();
     }
-    EmitTableRow();
-    _inTable = false;
-    _inRow = false;
-    _inCell = false;
-    _currentCellIndex = 0;
+    Reset();
 }
 
 void TableParser::FlushOnEof() {
@@ -243,21 +229,18 @@ void TableParser::FlushOnEof() {
     if (_inRow) {
         EmitTableRow();
     }
-    _inTable = false;
-    _inRow = false;
-    _inCell = false;
-    _currentCellIndex = 0;
+    Reset();
 }
 
 void TableParser::ApplyPendingBorder() {
     if (_pendingBorder.side == Side_Undefined) return;
-    auto& borders = _pendingBorder.isRow ? _currentRow.rowBorders : _currentCellFormat.borders;
-    int style = _pendingBorder.style;
-    if (style == 0 && _pendingBorder.width > 0) style = 1;
-    const TableCellBorderMember& members = kBorderMembers[_pendingBorder.side];
+    TableCellBorders& borders = _pendingBorder.isRow ? _currentRow.rowBorders : _currentCellFormat.borders;
+    BorderStyle style = _pendingBorder.style;
+    if (style == BorderStyle::None && _pendingBorder.width > 0) style = BorderStyle::Solid;
+    const TableCellBorderMember& members = kBorderMembers.at(_pendingBorder.side);
     borders.*(members.width) = _pendingBorder.width;
     borders.*(members.color) = _pendingBorder.color;
-    borders.*(members.style) = static_cast<BorderStyle>(style);
+    borders.*(members.style) = style;
     ResetPendingBorder();
 }
 
@@ -268,7 +251,7 @@ void TableParser::ResetPendingBorder() {
 void TableParser::BeginBorderSide(TableSide side, bool isRow) {
     ApplyPendingBorder();
     _pendingBorder.side = side;
-    _pendingBorder.style = 0;
+    _pendingBorder.style = BorderStyle::None;
     _pendingBorder.width = 0;
     _pendingBorder.color = 0;
     _pendingBorder.isRow = isRow;

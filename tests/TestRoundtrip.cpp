@@ -88,14 +88,14 @@ RoundtripResult TestRoundtrip::RunRoundtripOnMainThread(const std::string& origi
         editor.Load(original, Rte::FormatMode::Rtf);
         std::string saved = editor.Save(Rte::FormatMode::Rtf);
 
-        auto doc = RtfParser{}.Parse(saved);
+        RtfDocument doc = RtfParser{}.Parse(saved);
         if (!doc.unknownTags.empty()) {
             r.outputUnsupported = true;
             return r;
         }
 
         std::string reason;
-        auto cmp = CompareRtf(original, saved, reason);
+        RtfCompareResult cmp = CompareRtf(original, saved, reason);
         r.passed = (cmp == RtfCompareResult::Identical);
         r.reason = std::move(reason);
     } catch (...) {

@@ -3,7 +3,9 @@
 #include <stdexcept>
 
 #include <QByteArray>
+#include <QColor>
 #include <QFont>
+#include <QStringList>
 #include <QTextCharFormat>
 #include <QTextListFormat>
 
@@ -37,6 +39,19 @@ inline std::vector<uint8_t> ByteArrayToVector(const QByteArray& ba) {
 
 inline QByteArray VectorToByteArray(const std::vector<uint8_t>& v) {
     return QByteArray(reinterpret_cast<const char*>(v.data()), static_cast<int>(v.size()));
+}
+
+// "R,G,B" string encoding used by UserProp* color storage properties
+inline QString ColorToRgbString(const QColor& color) {
+    return QString("%1,%2,%3").arg(color.red()).arg(color.green()).arg(color.blue());
+}
+
+inline QColor ParseRgbString(const QString& s) {
+    if (s.isEmpty()) return {};
+    QStringList p = s.split(',');
+    if (p.size() == 3)
+        return QColor(p[0].toInt(), p[1].toInt(), p[2].toInt());
+    return {};
 }
 
 // RtfUnderlineStyle <-> QTextCharFormat::UnderlineStyle

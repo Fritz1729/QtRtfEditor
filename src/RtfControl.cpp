@@ -29,9 +29,9 @@ constexpr RtfControl rtfControlTableEntries[] = {
     DATA("b0",       Action::ToggleCharProp,   CharProp::Bold),
     DATA("i",        Action::ToggleCharProp,   CharProp::Italic),
     DATA("i0",       Action::ToggleCharProp,   CharProp::Italic),
-    DATA("ul",       Action::SetUlStyle,       int(RtfUnderlineStyle::Single)),
-    DATA("ul0",      Action::SetUlStyle,       int(RtfUnderlineStyle::NoUnderline)),
-    DATA("ulnone",   Action::SetUlStyle,       int(RtfUnderlineStyle::NoUnderline)),
+    DATA("ul",       Action::SetUlStyle,       RtfUnderlineStyle::Single),
+    DATA("ul0",      Action::SetUlStyle,       RtfUnderlineStyle::NoUnderline),
+    DATA("ulnone",   Action::SetUlStyle,       RtfUnderlineStyle::NoUnderline),
     DATA("sub",      Action::ToggleCharProp,   CharProp::Subscript),
     DATA("sub0",     Action::ToggleCharProp,   CharProp::Subscript),
     DATA("super",    Action::ToggleCharProp,   CharProp::Superscript),
@@ -72,17 +72,17 @@ constexpr RtfControl rtfControlTableEntries[] = {
     DATA("deftab",   Action::GroupPersistent,  0),
 
     // Alignment (Qt::Alignment values stored directly in raw)
-    DATA("ql",       Action::SetAlignment,     int(Qt::AlignLeft)),
-    DATA("qj",       Action::SetAlignment,     int(Qt::AlignJustify)),
-    DATA("qc",       Action::SetAlignment,     int(Qt::AlignHCenter)),
-    DATA("qr",       Action::SetAlignment,     int(Qt::AlignRight)),
+    DATA("ql",       Action::SetAlignment,     Qt::AlignLeft),
+    DATA("qj",       Action::SetAlignment,     Qt::AlignJustify),
+    DATA("qc",       Action::SetAlignment,     Qt::AlignHCenter),
+    DATA("qr",       Action::SetAlignment,     Qt::AlignRight),
 
     // Tab stop alignment (Qt::Alignment values stored directly in raw)
-    DATA("tqc",       Action::SetTabAlign,      int(Qt::AlignHCenter)),
-    DATA("tqd",       Action::SetTabAlign,      int(Qt::AlignJustify)),
-    DATA("tqr",       Action::SetTabAlign,      int(Qt::AlignRight)),
-    DATA("tabcenter", Action::SetTabAlign,      int(Qt::AlignHCenter)),
-    DATA("tabright",  Action::SetTabAlign,      int(Qt::AlignRight)),
+    DATA("tqc",       Action::SetTabAlign,      Qt::AlignHCenter),
+    DATA("tqd",       Action::SetTabAlign,      Qt::AlignJustify),
+    DATA("tqr",       Action::SetTabAlign,      Qt::AlignRight),
+    DATA("tabcenter", Action::SetTabAlign,      Qt::AlignHCenter),
+    DATA("tabright",  Action::SetTabAlign,      Qt::AlignRight),
     DATA("tabgrid",   Action::TableControl,      0),
     DATA("tableft",   Action::TableControl,      0),
 
@@ -102,18 +102,18 @@ constexpr RtfControl rtfControlTableEntries[] = {
     DATA("pntext",   Action::HeaderControl,    0),
 
     // Underline styles (RtfUnderlineStyle values)
-    DATA("uld",        Action::SetUlStyle, int(RtfUnderlineStyle::DotLine)),
-    DATA("uldash",     Action::SetUlStyle, int(RtfUnderlineStyle::Dash)),
-    DATA("uldashd",    Action::SetUlStyle, int(RtfUnderlineStyle::DashDotLine)),
-    DATA("uldashdd",   Action::SetUlStyle, int(RtfUnderlineStyle::DashDotDotLine)),
-    DATA("uldb",       Action::SetUlStyle, int(RtfUnderlineStyle::Double)),
-    DATA("ulth",       Action::SetUlStyle, int(RtfUnderlineStyle::Thick)),
+    DATA("uld",        Action::SetUlStyle, RtfUnderlineStyle::DotLine),
+    DATA("uldash",     Action::SetUlStyle, RtfUnderlineStyle::Dash),
+    DATA("uldashd",    Action::SetUlStyle, RtfUnderlineStyle::DashDotLine),
+    DATA("uldashdd",   Action::SetUlStyle, RtfUnderlineStyle::DashDotDotLine),
+    DATA("uldb",       Action::SetUlStyle, RtfUnderlineStyle::Double),
+    DATA("ulth",       Action::SetUlStyle, RtfUnderlineStyle::Thick),
 
     // Capitalization (QFont::Capitalization values)
-    DATA("caps",     Action::SetCapitalization, int(QFont::AllUppercase)),
-    DATA("caps0",    Action::SetCapitalization, int(QFont::MixedCase)),
-    DATA("scaps",    Action::SetCapitalization, int(QFont::SmallCaps)),
-    DATA("scaps0",   Action::SetCapitalization, int(QFont::MixedCase)),
+    DATA("caps",     Action::SetCapitalization, QFont::AllUppercase),
+    DATA("caps0",    Action::SetCapitalization, QFont::MixedCase),
+    DATA("scaps",    Action::SetCapitalization, QFont::SmallCaps),
+    DATA("scaps0",   Action::SetCapitalization, QFont::MixedCase),
 
     // Paragraph break
     DATA("par",      Action::EmitParagraph,    0),
@@ -127,7 +127,7 @@ constexpr RtfControl rtfControlTableEntries[] = {
     // \deffN: group-persistent per RTF 1.5/1.9.1 spec (pushed/popped with groups).
     DATA("deff",     Action::GroupPersistent,  0),
     DATA("deff0",    Action::GroupPersistent,  0),
-    DATA("qi",       Action::SetAlignment,     int(Qt::AlignJustify)),
+    DATA("qi",       Action::SetAlignment,     Qt::AlignJustify),
 
     // Header metadata (roundtrip preservation)
     DATA("pard",     Action::HeaderMetadata,   0),
@@ -234,6 +234,11 @@ constexpr RtfControl rtfControlTableEntries[] = {
     DATA_SPECIAL("tab",        0x0009),
 };
 
+#undef DATA
+#undef DATA_TABLE
+#undef DATA_SPECIAL
+#undef DATA_FIELD
+
 const std::array rtfControlTable = std::to_array(rtfControlTableEntries);
 
 namespace {
@@ -250,7 +255,7 @@ std::unordered_map<std::string, const RtfControl*> BuildControlMap() {
 } // namespace
 
 const RtfControl* FindControl(const char* keyword) {
-    static const auto& controlMap = BuildControlMap();
+    static const std::unordered_map<std::string, const RtfControl*>& controlMap = BuildControlMap();
     auto it = controlMap.find(keyword);
     return (it != controlMap.end()) ? it->second : nullptr;
 }

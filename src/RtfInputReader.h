@@ -52,7 +52,10 @@ public:
 
     [[nodiscard]] bool IsEof() const { return _pos >= _input.size(); }
     [[nodiscard]] size_t Pos() const { return _pos; }
-    [[nodiscard]] char Peek() const { return _input[_pos]; }
+    [[nodiscard]] char Peek() const {
+        if (IsEof()) throw std::runtime_error("Peek at end of input");
+        return _input[_pos];
+    }
     [[nodiscard]] constexpr bool PeekIs(char c, size_t offset = 0) const {
         return _pos + offset < _input.size() && _input[_pos + offset] == c;
     }
@@ -73,21 +76,16 @@ public:
         if (_pos < _input.size() && _input[_pos] == c) { _pos++; return true; }
         return false;
     }
-    template<typename Pred>
-    bool AdvanceIf(Pred pred) {
-        if (_pos < _input.size() && pred(_input[_pos])) { _pos++; return true; }
-        return false;
-    }
 
     void SkipAs(char expected);
     void Seek(size_t pos) { _pos = pos; }
 
-    bool ConsumeMatch(std::string_view s, bool skipWhitespace = false);
+    bool ConsumeMatch(std::string_view s);
 
     int ParseInt();
     std::pair<std::string, int> ReadControlWord();
 
-    void ConsumeControlDelimiter(int arg, bool hasArg);
+    void ConsumeControlDelimiter(bool hasArg);
     void SkipWhitespace();
     void SkipDigits();
 

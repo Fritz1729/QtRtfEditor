@@ -1,5 +1,11 @@
 #include "ToolbarBuilder.h"
 #include <QColorDialog>
+#include <QFontComboBox>
+#include <QSpinBox>
+#include <QToolButton>
+#include <QMenu>
+#include <QAction>
+#include <QIcon>
 #include <RichTextEdit.h>
 
 ToolbarBuilder::ToolbarBuilder(QToolBar* toolbar, DemoWindow* pWindow)
@@ -33,24 +39,25 @@ void ToolbarBuilder::Build() {
 }
 
 void ToolbarBuilder::BuildFontControls() {
-    _pFontComboBox = new QFontComboBox(_pToolbar);
-    _pToolbar->addWidget(_pFontComboBox);
-    QObject::connect(_pFontComboBox, &QFontComboBox::currentFontChanged, _pWindow, [this](const QFont& font) {
-        QTextCharFormat fmt;
-        fmt.setFontFamilies({font.family()});
-        _pWindow->MergeFormatOnSelection(fmt);
-    });
+    QFontComboBox* pFontComboBox = new QFontComboBox(_pToolbar);
+    _pToolbar->addWidget(pFontComboBox);
+    QObject::connect(pFontComboBox, &QFontComboBox::currentFontChanged, _pWindow,
+        [pWindow = _pWindow](const QFont& font) {
+            QTextCharFormat fmt;
+            fmt.setFontFamilies({font.family()});
+            pWindow->MergeFormatOnSelection(fmt);
+        });
 
-    _pFontSize = new QSpinBox(_pToolbar);
-    _pFontSize->setRange(6, 96);
-    _pFontSize->setValue(12);
-    _pFontSize->setFixedWidth(56);
-    _pToolbar->addWidget(_pFontSize);
-    QObject::connect(_pFontSize, qOverload<int>(&QSpinBox::valueChanged), _pWindow,
-        [this](int size) {
+    QSpinBox* pFontSize = new QSpinBox(_pToolbar);
+    pFontSize->setRange(6, 96);
+    pFontSize->setValue(12);
+    pFontSize->setFixedWidth(56);
+    _pToolbar->addWidget(pFontSize);
+    QObject::connect(pFontSize, qOverload<int>(&QSpinBox::valueChanged), _pWindow,
+        [pWindow = _pWindow](int size) {
             QTextCharFormat fmt;
             fmt.setFontPointSize(static_cast<double>(size));
-            _pWindow->MergeFormatOnSelection(fmt);
+            pWindow->MergeFormatOnSelection(fmt);
         });
 }
 
@@ -65,35 +72,45 @@ void ToolbarBuilder::BuildUndoRedoControls() {
 }
 
 void ToolbarBuilder::BuildFormatControls() {
-    _pBold = _pToolbar->addAction(QIcon::fromTheme("format-text-bold"), "Bold");
-    _pBold->setCheckable(true);
-    _pBold->setShortcut(Qt::CTRL | Qt::Key_B);
-    QObject::connect(_pBold, &QAction::toggled, _pWindow, &DemoWindow::ToggleBold);
+    QAction* pBold = _pToolbar->addAction(QIcon::fromTheme("format-text-bold"), "Bold");
+    pBold->setCheckable(true);
+    pBold->setShortcut(Qt::CTRL | Qt::Key_B);
+    QObject::connect(pBold, &QAction::toggled, _pWindow, &DemoWindow::ToggleBold);
 
-    _pItalic = _pToolbar->addAction(QIcon::fromTheme("format-text-italic"), "Italic");
-    _pItalic->setCheckable(true);
-    _pItalic->setShortcut(Qt::CTRL | Qt::Key_I);
-    QObject::connect(_pItalic, &QAction::toggled, _pWindow, &DemoWindow::ToggleItalic);
+    QAction* pItalic = _pToolbar->addAction(QIcon::fromTheme("format-text-italic"), "Italic");
+    pItalic->setCheckable(true);
+    pItalic->setShortcut(Qt::CTRL | Qt::Key_I);
+    QObject::connect(pItalic, &QAction::toggled, _pWindow, &DemoWindow::ToggleItalic);
 
-    _pUnderline = _pToolbar->addAction(QIcon::fromTheme("format-text-underline"), "Underline");
-    _pUnderline->setCheckable(true);
-    _pUnderline->setShortcut(Qt::CTRL | Qt::Key_U);
-    QObject::connect(_pUnderline, &QAction::toggled, _pWindow, &DemoWindow::ToggleUnderline);
+    QAction* pUnderline = _pToolbar->addAction(QIcon::fromTheme("format-text-underline"), "Underline");
+    pUnderline->setCheckable(true);
+    pUnderline->setShortcut(Qt::CTRL | Qt::Key_U);
+    QObject::connect(pUnderline, &QAction::toggled, _pWindow, &DemoWindow::ToggleUnderline);
 
-    _pStrikethrough = _pToolbar->addAction(QIcon::fromTheme("format-text-strikethrough"), "Strikethrough");
-    _pStrikethrough->setCheckable(true);
-    QObject::connect(_pStrikethrough, &QAction::toggled, _pWindow, &DemoWindow::ToggleStrikethrough);
+    QAction* pStrikethrough = _pToolbar->addAction(QIcon::fromTheme("format-text-strikethrough"), "Strikethrough");
+    pStrikethrough->setCheckable(true);
+    QObject::connect(pStrikethrough, &QAction::toggled, _pWindow, &DemoWindow::ToggleStrikethrough);
 
-    _pSuperscript = _pToolbar->addAction("Superscript");
-    _pSuperscript->setCheckable(true);
-    QObject::connect(_pSuperscript, &QAction::toggled, _pWindow, &DemoWindow::ToggleSuperscript);
+    QAction* pSuperscript = _pToolbar->addAction("Superscript");
+    pSuperscript->setCheckable(true);
+    QObject::connect(pSuperscript, &QAction::toggled, _pWindow, &DemoWindow::ToggleSuperscript);
 
-    _pSubscript = _pToolbar->addAction("Subscript");
-    _pSubscript->setCheckable(true);
-    QObject::connect(_pSubscript, &QAction::toggled, _pWindow, &DemoWindow::ToggleSubscript);
+    QAction* pSubscript = _pToolbar->addAction("Subscript");
+    pSubscript->setCheckable(true);
+    QObject::connect(pSubscript, &QAction::toggled, _pWindow, &DemoWindow::ToggleSubscript);
 }
 
 void ToolbarBuilder::BuildColorActions(QMenu* pMenu, bool isTextColor) {
+    auto applyColor = [pWindow = _pWindow, isTextColor](const QColor& color) {
+        QTextCharFormat fmt;
+        if (isTextColor) {
+            fmt.setForeground(color);
+        } else {
+            fmt.setBackground(color);
+        }
+        pWindow->MergeFormatOnSelection(fmt);
+    };
+
     const std::vector<std::pair<QString, QString>> colors = {
         {"Black", "#000000"}, {"White", "#FFFFFF"},
         {"Red", "#FF0000"}, {"Green", "#008000"},
@@ -103,117 +120,100 @@ void ToolbarBuilder::BuildColorActions(QMenu* pMenu, bool isTextColor) {
 
     for (const auto& [name, hex] : colors) {
         QAction* pAction = pMenu->addAction(name);
-        QObject::connect(pAction, &QAction::triggered, _pWindow, [this, hex, isTextColor] {
-            QColor color(hex);
-            QTextCharFormat fmt;
-            if (isTextColor) {
-                fmt.setForeground(color);
-            } else {
-                fmt.setBackground(color);
-            }
-            _pWindow->MergeFormatOnSelection(fmt);
+        QObject::connect(pAction, &QAction::triggered, _pWindow, [applyColor, hex] {
+            applyColor(QColor(hex));
         });
     }
 
     QAction* pCustom = pMenu->addAction("Custom...");
-    QObject::connect(pCustom, &QAction::triggered, _pWindow, [this, isTextColor] {
-        QColor color = QColorDialog::getColor(isTextColor ? Qt::black : Qt::yellow, _pWindow);
+    QObject::connect(pCustom, &QAction::triggered, _pWindow, [applyColor, isTextColor, pWindow = _pWindow] {
+        QColor color = QColorDialog::getColor(isTextColor ? Qt::black : Qt::yellow, pWindow);
         if (color.isValid()) {
-            QTextCharFormat fmt;
-            if (isTextColor) {
-                fmt.setForeground(color);
-            } else {
-                fmt.setBackground(color);
-            }
-            _pWindow->MergeFormatOnSelection(fmt);
+            applyColor(color);
         }
     });
 }
 
 void ToolbarBuilder::BuildColorControls() {
-    _pTextColorBtn = new QToolButton(_pToolbar);
-    _pTextColorBtn->setText("A");
-    _pTextColorBtn->setPopupMode(QToolButton::InstantPopup);
-    _pTextColorMenu = new QMenu(_pTextColorBtn);
-    _pTextColorBtn->setMenu(_pTextColorMenu);
-    _pTextColorBtn->setAutoRaise(true);
-    _pToolbar->addWidget(_pTextColorBtn);
-    BuildColorActions(_pTextColorMenu, true);
+    QToolButton* pTextColorBtn = new QToolButton(_pToolbar);
+    pTextColorBtn->setText("A");
+    pTextColorBtn->setPopupMode(QToolButton::InstantPopup);
+    QMenu* pTextColorMenu = new QMenu(pTextColorBtn);
+    pTextColorBtn->setMenu(pTextColorMenu);
+    pTextColorBtn->setAutoRaise(true);
+    _pToolbar->addWidget(pTextColorBtn);
+    BuildColorActions(pTextColorMenu, true);
 
-    _pBgColorBtn = new QToolButton(_pToolbar);
-    _pBgColorBtn->setText("A");
-    _pBgColorBtn->setStyleSheet("background-color: #FF0; padding: 2px; border: 1px solid #999; border-radius: 2px;");
-    _pBgColorBtn->setPopupMode(QToolButton::InstantPopup);
-    _pBgColorMenu = new QMenu(_pBgColorBtn);
-    _pBgColorBtn->setMenu(_pBgColorMenu);
-    _pBgColorBtn->setAutoRaise(true);
-    _pToolbar->addWidget(_pBgColorBtn);
-    BuildColorActions(_pBgColorMenu, false);
+    QToolButton* pBgColorBtn = new QToolButton(_pToolbar);
+    pBgColorBtn->setText("A");
+    pBgColorBtn->setStyleSheet("background-color: #FF0; padding: 2px; border: 1px solid #999; border-radius: 2px;");
+    pBgColorBtn->setPopupMode(QToolButton::InstantPopup);
+    QMenu* pBgColorMenu = new QMenu(pBgColorBtn);
+    pBgColorBtn->setMenu(pBgColorMenu);
+    pBgColorBtn->setAutoRaise(true);
+    _pToolbar->addWidget(pBgColorBtn);
+    BuildColorActions(pBgColorMenu, false);
 }
 
 void ToolbarBuilder::BuildAlignmentControls() {
-    _pAlignLeft = _pToolbar->addAction(QIcon::fromTheme("format-justify-left"), "Left");
-    _pAlignLeft->setCheckable(true);
-    _pAlignLeft->setChecked(true);
-    QObject::connect(_pAlignLeft, &QAction::triggered, _pWindow, [this] { _pWindow->ApplyAlignment(Qt::AlignLeft); });
+    QAction* pAlignLeft = _pToolbar->addAction(QIcon::fromTheme("format-justify-left"), "Left");
+    pAlignLeft->setCheckable(true);
+    pAlignLeft->setChecked(true);
+    QObject::connect(pAlignLeft, &QAction::triggered, _pWindow, [pWindow = _pWindow] { pWindow->ApplyAlignment(Qt::AlignLeft); });
 
-    _pAlignCenter = _pToolbar->addAction(QIcon::fromTheme("format-justify-center"), "Center");
-    _pAlignCenter->setCheckable(true);
-    QObject::connect(_pAlignCenter, &QAction::triggered, _pWindow, [this] { _pWindow->ApplyAlignment(Qt::AlignHCenter); });
+    QAction* pAlignCenter = _pToolbar->addAction(QIcon::fromTheme("format-justify-center"), "Center");
+    pAlignCenter->setCheckable(true);
+    QObject::connect(pAlignCenter, &QAction::triggered, _pWindow, [pWindow = _pWindow] { pWindow->ApplyAlignment(Qt::AlignHCenter); });
 
-    _pAlignRight = _pToolbar->addAction(QIcon::fromTheme("format-justify-right"), "Right");
-    _pAlignRight->setCheckable(true);
-    QObject::connect(_pAlignRight, &QAction::triggered, _pWindow, [this] { _pWindow->ApplyAlignment(Qt::AlignRight); });
+    QAction* pAlignRight = _pToolbar->addAction(QIcon::fromTheme("format-justify-right"), "Right");
+    pAlignRight->setCheckable(true);
+    QObject::connect(pAlignRight, &QAction::triggered, _pWindow, [pWindow = _pWindow] { pWindow->ApplyAlignment(Qt::AlignRight); });
 
-    _pAlignJustify = _pToolbar->addAction(QIcon::fromTheme("format-justify-fill"), "Justify");
-    _pAlignJustify->setCheckable(true);
-    QObject::connect(_pAlignJustify, &QAction::triggered, _pWindow, [this] { _pWindow->ApplyAlignment(Qt::AlignJustify); });
+    QAction* pAlignJustify = _pToolbar->addAction(QIcon::fromTheme("format-justify-fill"), "Justify");
+    pAlignJustify->setCheckable(true);
+    QObject::connect(pAlignJustify, &QAction::triggered, _pWindow, [pWindow = _pWindow] { pWindow->ApplyAlignment(Qt::AlignJustify); });
 }
 
 void ToolbarBuilder::BuildIndentControls() {
-    _pIndentDecrease = _pToolbar->addAction(QIcon::fromTheme("list-indent-less"), "Decrease indent");
-    QObject::connect(_pIndentDecrease, &QAction::triggered, _pWindow, [this] { _pWindow->ApplyIndent(-10); });
+    QAction* pIndentDecrease = _pToolbar->addAction(QIcon::fromTheme("list-indent-less"), "Decrease indent");
+    QObject::connect(pIndentDecrease, &QAction::triggered, _pWindow, [pWindow = _pWindow] { pWindow->ApplyIndent(-10); });
 
-    _pIndentIncrease = _pToolbar->addAction(QIcon::fromTheme("list-indent-more"), "Increase indent");
-    QObject::connect(_pIndentIncrease, &QAction::triggered, _pWindow, [this] { _pWindow->ApplyIndent(10); });
+    QAction* pIndentIncrease = _pToolbar->addAction(QIcon::fromTheme("list-indent-more"), "Increase indent");
+    QObject::connect(pIndentIncrease, &QAction::triggered, _pWindow, [pWindow = _pWindow] { pWindow->ApplyIndent(10); });
 }
 
 void ToolbarBuilder::BuildSpecialCharControls() {
-    _pSpecialChar = new QToolButton(_pToolbar);
-    _pSpecialChar->setText("\u2022");
-    _pSpecialChar->setPopupMode(QToolButton::InstantPopup);
-    _pSpecialCharMenu = new QMenu(_pSpecialChar);
-    _pSpecialChar->setMenu(_pSpecialCharMenu);
-    _pSpecialChar->setAutoRaise(true);
-    _pToolbar->addWidget(_pSpecialChar);
+    QToolButton* pSpecialChar = new QToolButton(_pToolbar);
+    pSpecialChar->setText("\u2022");
+    pSpecialChar->setPopupMode(QToolButton::InstantPopup);
+    QMenu* pSpecialCharMenu = new QMenu(pSpecialChar);
+    pSpecialChar->setMenu(pSpecialCharMenu);
+    pSpecialChar->setAutoRaise(true);
+    _pToolbar->addWidget(pSpecialChar);
 
-    auto* pBullet = _pSpecialCharMenu->addAction("\u2022 Bullet");
-    QObject::connect(pBullet, &QAction::triggered, _pWindow, [this] { _pWindow->InsertSpecialChar(QChar(0x2022)); });
-
-    auto* pEmdash = _pSpecialCharMenu->addAction("\u2014 Em dash");
-    QObject::connect(pEmdash, &QAction::triggered, _pWindow, [this] { _pWindow->InsertSpecialChar(QChar(0x2014)); });
-
-    auto* pendash = _pSpecialCharMenu->addAction("\u2013 En dash");
-    QObject::connect(pendash, &QAction::triggered, _pWindow, [this] { _pWindow->InsertSpecialChar(QChar(0x2013)); });
-
-    auto* plquote = _pSpecialCharMenu->addAction("\u2018 Left quote");
-    QObject::connect(plquote, &QAction::triggered, _pWindow, [this] { _pWindow->InsertSpecialChar(QChar(0x2018)); });
-
-    auto* prquote = _pSpecialCharMenu->addAction("\u2019 Right quote");
-    QObject::connect(prquote, &QAction::triggered, _pWindow, [this] { _pWindow->InsertSpecialChar(QChar(0x2019)); });
-
-    auto* pdblquote = _pSpecialCharMenu->addAction("\u201C Left double quote");
-    QObject::connect(pdblquote, &QAction::triggered, _pWindow, [this] { _pWindow->InsertSpecialChar(QChar(0x201C)); });
-
-    auto* prdblquote = _pSpecialCharMenu->addAction("\u201D Right double quote");
-    QObject::connect(prdblquote, &QAction::triggered, _pWindow, [this] { _pWindow->InsertSpecialChar(QChar(0x201D)); });
+    const std::vector<std::pair<QChar, QString>> chars = {
+        {QChar(0x2022), QString::fromUtf8("\u2022 Bullet")},
+        {QChar(0x2014), QString::fromUtf8("\u2014 Em dash")},
+        {QChar(0x2013), QString::fromUtf8("\u2013 En dash")},
+        {QChar(0x2018), QString::fromUtf8("\u2018 Left quote")},
+        {QChar(0x2019), QString::fromUtf8("\u2019 Right quote")},
+        {QChar(0x201C), QString::fromUtf8("\u201C Left double quote")},
+        {QChar(0x201D), QString::fromUtf8("\u201D Right double quote")},
+    };
+    for (const auto& [ch, label] : chars) {
+        QAction* pAction = pSpecialCharMenu->addAction(label);
+        QObject::connect(pAction, &QAction::triggered, _pWindow, [pWindow = _pWindow, ch] {
+            pWindow->InsertSpecialChar(ch);
+        });
+    }
 }
 
 void ToolbarBuilder::BuildWordWrapControl() {
-    _pWordWrap = new QAction(QIcon::fromTheme("view-wrap-text"), "Word Wrap");
-    _pWordWrap->setCheckable(true);
-    _pWordWrap->setChecked(false);
-    QObject::connect(_pWordWrap, &QAction::toggled, _pWindow, &DemoWindow::ToggleWordWrap);
+    QAction* pWordWrap = new QAction(QIcon::fromTheme("view-wrap-text"), "Word Wrap");
+    pWordWrap->setCheckable(true);
+    pWordWrap->setChecked(false);
+    QObject::connect(pWordWrap, &QAction::toggled, _pWindow, &DemoWindow::ToggleWordWrap);
+    _pToolbar->addAction(pWordWrap);
 }
 
 void ToolbarBuilder::BuildProtectionControl() {

@@ -17,12 +17,11 @@ The top-level document container:
 ```cpp
 RtfDocument {
     defaultFontIndex,         // \deffN (document-level default)
-    defaultFontSize,          // \fs in header (half-points)
     defaultLangId,            // \deflangN (0 = not present)
     viewKind,                 // \viewkindN
     ucByteCount,              // \ucN (default 1)
     codePage,                 // \ansicpgN (default 1252)
-    defaultTabStopTwips,      // \deftabN (default 180 = 1/8 inch)
+    defaultTabStopTwips,      // \deftabN (default 720 = 1/2 inch)
     colors[],                 // RtfColorEntry array (\colortbl)
     fonts[],                  // RtfFontEntry array (\fonttbl)
     elements[],               // variant<RtfParagraph, RtfTableRowEntry, RtfImage>
@@ -176,10 +175,10 @@ Qt user property IDs used to store RTF metadata in `QTextDocument`:
 | `ResolveColorEntry(idx, colors)` | Look up color by index |
 | `NormalizeCellBorders(cell, row)` | Merge row borders into cell borders |
 | `EffectiveCellPadding(cellPad, rowPad)` | Compute max(cellPad, rowPad) |
-| `TwipsToHalfPt(twips)` | Twips to half-points |
-| `MarginTwipsToPoints(twips)` | Twips to points |
-| `PointsToTwips(pts)` | Points to twips |
-| `PointsToHalfPtTwips(pts)` | Points to half-point twips |
+| `TwipsToPoints(twips)` | Twips to points (RtfImport.cpp) |
+| `HalfPointsToPoints(halfPts)` | Half-points to points, for \brdrw (RtfImport.cpp) |
+| `PointsToTwips(pts)` | Points to twips (RtfExport.cpp) |
+| `PointsToHalfPoints(pts)` | Points to half-points, for \brdrw (RtfExport.cpp) |
 | `ByteArrayToVector(ba)` | QByteArray to std::vector<uint8_t> |
 | `VectorToByteArray(v)` | std::vector<uint8_t> to QByteArray |
 | `QtUlStyleFor(rtfStyle)` | RtfUnderlineStyle to QTextCharFormat::UnderlineStyle |

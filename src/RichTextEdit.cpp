@@ -161,7 +161,7 @@ void RichTextEdit::mousePressEvent(QMouseEvent* event) {
 
         QTextCursor run(document());
         run.setPosition(start);
-        run.setPosition(end < document()->characterCount() ? end : document()->characterCount(), QTextCursor::KeepAnchor);
+        run.setPosition(end, QTextCursor::KeepAnchor);
 
         emit protectedRegionClicked(static_cast<std::size_t>(start),
                                     static_cast<std::size_t>(end),
