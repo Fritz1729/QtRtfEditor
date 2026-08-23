@@ -39,10 +39,8 @@ private:
     };
 
     void SkipGroup();
-    const RtfControl* FindControl(const char* word) const;
     void Dispatch(const RtfControl& ctrl, int arg);
     void HandleParagraph();
-    void FlushCurrentParagraph();
     void RemoveTrailingEmptyElements();
     void Parse();
     void ParseGroup();

@@ -1,5 +1,7 @@
 #pragma once
 
+#include <memory>
+
 #include <QMainWindow>
 #include <QFont>
 #include <RichTextEdit.h>
@@ -13,6 +15,8 @@ class DemoWindow : public QMainWindow {
 
 public:
     explicit DemoWindow(QWidget* parent = nullptr);
+    ~DemoWindow() override;
+
     Rte::RichTextEdit* Editor() { return &_editor; }
     void LoadFromFile(const QString& path);
     QMenu* RecentFilesMenu() const;
@@ -48,7 +52,8 @@ private:
     }
 
     Rte::RichTextEdit _editor;
-    ToolbarBuilder* _pToolbarBuilder = nullptr;
-    MenuBuilder* _pMenuBuilder = nullptr;
+    std::unique_ptr<ToolbarBuilder> _upToolbarBuilder;
+    std::unique_ptr<MenuBuilder> _upMenuBuilder;
+    // QObject owned by its parent (this); a non-owning view.
     RecentFileHandler* _pRecentFileHandler = nullptr;
 };

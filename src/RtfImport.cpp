@@ -20,136 +20,133 @@
 #include <QImageReader>
 #include <QBuffer>
 
+using namespace std;
+
 namespace Rte {
 
 namespace {
-
-const char* ImageFormatExtension(RtfImageFormat fmt) {
-    switch (fmt) {
-        case RtfImageFormat::Jpeg: return "jpg";
-        case RtfImageFormat::Png:  return "png";
-        case RtfImageFormat::Bmp:  return "bmp";
-        case RtfImageFormat::Unknown:
-        default:
-            throw std::runtime_error("unknown image format");
-    }
-}
 
 BorderValues GetBorderValues(const TableCellBorders& b, TableSide side) {
     const TableCellBorderMember& m = kBorderMembers.at(side);
     return { b.*(m.width), b.*(m.style), b.*(m.color) };
 }
 
-double TwipsToPoints(double twips) { return twips / 20.0; }
-double HalfPointsToPoints(double halfPoints) { return halfPoints / 2.0; }
-
-QColor ResolveColor(int idx, const RtfDocument& doc) {
+// minIdx: index threshold below which the color is treated as "auto"/absent
+// (border colors use 1, since index 0 is the auto color).
+QColor ResolveColor(int idx, const RtfDocument& doc, int minIdx = 0) {
+    if (idx < minIdx) return QColor();
     const RtfColorEntry* col = ResolveColorEntry(idx, doc.colors);
     return col ? QColor(col->red, col->green, col->blue) : QColor();
 }
 
+QTextCharFormat BuildCharFormat(const RtfRun& run, const RtfDocument& doc,
+                                const QFont& defaultFont) {
+    QTextCharFormat charFmt;
+
+    if (run.format.fontSize > 0) {
+        charFmt.setFontPointSize(run.format.fontSize / kHalfPtToPoint);
+    }
+    if (run.format.bold) {
+        charFmt.setFontWeight(QFont::Bold);
+    }
+    if (run.format.italic) {
+        charFmt.setFontItalic(true);
+    }
+    if (run.format.strikeOut) {
+        charFmt.setFontStrikeOut(true);
+    }
+
+    if (run.format.fontIndex >= 0 &&
+        run.format.fontIndex < static_cast<int>(doc.fonts.size())) {
+        const RtfFontEntry& fontEntry =
+            doc.fonts[static_cast<std::size_t>(run.format.fontIndex)];
+        QString fam = QString::fromStdString(fontEntry.family);
+        if (!fam.isEmpty()) {
+            QStringList families = {fam};
+            // Symbol font is a Windows-only legacy font; on non-Windows OS it's
+            // almost certainly missing, so add fallbacks that cover its glyph range.
+            if (fam.toLower() == "symbol") {
+                families << "Segoe UI Symbol" << "Noto Sans Symbols2" << "Libertinus Math"
+                         << "Standard Symbols PS" << "DejaVu Sans" << "Noto Sans Math";
+            }
+            charFmt.setFontFamilies(families);
+        }
+    }
+
+    QColor fgColor = ResolveColor(run.format.colorIndex, doc);
+    if (fgColor.isValid()) charFmt.setForeground(fgColor);
+
+    QColor bgColor = ResolveColor(run.format.bgColorIndex, doc);
+    if (bgColor.isValid()) charFmt.setBackground(QBrush(bgColor));
+
+    if (run.format.underline) {
+        QTextCharFormat::UnderlineStyle qtUlStyle = QtUlStyleFor(run.format.underlineStyle);
+        if (qtUlStyle == QTextCharFormat::SingleUnderline ||
+            qtUlStyle == QTextCharFormat::NoUnderline) {
+            charFmt.setFontUnderline(true);
+        } else {
+            charFmt.setUnderlineStyle(qtUlStyle);
+        }
+        int ulRaw = static_cast<int>(run.format.underlineStyle);
+        if (ulRaw > static_cast<int>(RtfUnderlineStyle::SpellCheck))
+            charFmt.setProperty(UserPropUlStyle, ulRaw);
+    }
+    if (run.format.ulColorIndex > 0) {
+        QColor ulColor = ResolveColor(run.format.ulColorIndex, doc);
+        if (ulColor.isValid()) {
+            charFmt.setProperty(UserPropUlColorIndex, ColorToRgbString(ulColor));
+        }
+    }
+
+    if (run.format.capitalization == QFont::AllUppercase) {
+        charFmt.setFontCapitalization(QFont::AllUppercase);
+    } else if (run.format.capitalization == QFont::SmallCaps) {
+        charFmt.setFontCapitalization(QFont::SmallCaps);
+    }
+
+    if (run.format.kerning) {
+        charFmt.setFontKerning(true);
+    }
+    if (run.format.expnd != 0) {
+        double ptSize = run.format.fontSize > 0 ? run.format.fontSize / kHalfPtToPoint : defaultFont.pointSizeF();
+        charFmt.setFontLetterSpacing(run.format.expnd / kExpndToEm * ptSize);
+    }
+
+    if (run.format.superscript) {
+        charFmt.setVerticalAlignment(QTextCharFormat::AlignSuperScript);
+    } else if (run.format.subscript) {
+        charFmt.setVerticalAlignment(QTextCharFormat::AlignSubScript);
+    }
+
+    if (run.format.protected_) {
+        charFmt.setProperty(UserPropProtect, true);
+    }
+    if (run.format.upOffset != 0) {
+        charFmt.setProperty(UserPropUpOffset, run.format.upOffset);
+    }
+    if (run.format.dnOffset != 0) {
+        charFmt.setProperty(UserPropDnOffset, run.format.dnOffset);
+    }
+    if (run.format.langId != 0) {
+        charFmt.setProperty(UserPropLangId, run.format.langId);
+    }
+    if (run.format.highlightIndex != 0) {
+        charFmt.setProperty(UserPropHighlightIndex, run.format.highlightIndex);
+    }
+    if (run.format.isAnchor) {
+        charFmt.setAnchor(true);
+        charFmt.setAnchorHref(QString::fromStdString(run.format.anchorHref));
+    }
+
+    return charFmt;
+}
+
 void InsertRuns(QTextCursor& cursor, const std::vector<RtfRun>& runs,
-                       const RtfDocument& doc, const QFont& defaultFont) {
+                        const RtfDocument& doc, const QFont& defaultFont) {
     for (const RtfRun& run : runs) {
         // Skip \pntext runs — content is structural list marker, not paragraph body
         if (run.format.inPntext) continue;
-        QTextCharFormat charFmt;
-
-        if (run.format.fontSize > 0) {
-            charFmt.setFontPointSize(run.format.fontSize / kHalfPtToPoint);
-        }
-        if (run.format.bold) {
-            charFmt.setFontWeight(QFont::Bold);
-        }
-        if (run.format.italic) {
-            charFmt.setFontItalic(true);
-        }
-        if (run.format.strikeOut) {
-            charFmt.setFontStrikeOut(true);
-        }
-
-        if (run.format.fontIndex >= 0 &&
-            run.format.fontIndex < static_cast<int>(doc.fonts.size())) {
-            const RtfFontEntry& fontEntry =
-                doc.fonts[static_cast<std::size_t>(run.format.fontIndex)];
-            QString fam = QString::fromStdString(fontEntry.family);
-            if (!fam.isEmpty()) {
-                QStringList families = {fam};
-                // Symbol font is a Windows-only legacy font; on non-Windows OS it's
-                // almost certainly missing, so add fallbacks that cover its glyph range.
-                if (fam.toLower() == "symbol") {
-                    families << "Segoe UI Symbol" << "Noto Sans Symbols2" << "Libertinus Math"
-                             << "Standard Symbols PS" << "DejaVu Sans" << "Noto Sans Math";
-                }
-                charFmt.setFontFamilies(families);
-            }
-        }
-
-        QColor fgColor = ResolveColor(run.format.colorIndex, doc);
-        if (fgColor.isValid()) charFmt.setForeground(fgColor);
-
-        QColor bgColor = ResolveColor(run.format.bgColorIndex, doc);
-        if (bgColor.isValid()) charFmt.setBackground(QBrush(bgColor));
-
-        if (run.format.underline) {
-            QTextCharFormat::UnderlineStyle qtUlStyle = QtUlStyleFor(run.format.underlineStyle);
-            if (qtUlStyle == QTextCharFormat::SingleUnderline ||
-                qtUlStyle == QTextCharFormat::NoUnderline) {
-                charFmt.setFontUnderline(true);
-            } else {
-                charFmt.setUnderlineStyle(qtUlStyle);
-            }
-            int ulRaw = static_cast<int>(run.format.underlineStyle);
-            if (ulRaw > static_cast<int>(RtfUnderlineStyle::SpellCheck))
-                charFmt.setProperty(UserPropUlStyle, ulRaw);
-        }
-        if (run.format.ulColorIndex > 0) {
-            QColor ulColor = ResolveColor(run.format.ulColorIndex, doc);
-            if (ulColor.isValid()) {
-                charFmt.setProperty(UserPropUlColorIndex, ColorToRgbString(ulColor));
-            }
-        }
-
-        if (run.format.capitalization == QFont::AllUppercase) {
-            charFmt.setFontCapitalization(QFont::AllUppercase);
-        } else if (run.format.capitalization == QFont::SmallCaps) {
-            charFmt.setFontCapitalization(QFont::SmallCaps);
-        }
-
-        if (run.format.kerning) {
-            charFmt.setFontKerning(true);
-        }
-        if (run.format.expnd != 0) {
-            double ptSize = run.format.fontSize > 0 ? run.format.fontSize / kHalfPtToPoint : defaultFont.pointSizeF();
-            charFmt.setFontLetterSpacing(run.format.expnd / kExpndToEm * ptSize);
-        }
-
-        if (run.format.superscript) {
-            charFmt.setVerticalAlignment(QTextCharFormat::AlignSuperScript);
-        } else if (run.format.subscript) {
-            charFmt.setVerticalAlignment(QTextCharFormat::AlignSubScript);
-        }
-
-        if (run.format.protected_) {
-            charFmt.setProperty(UserPropProtect, true);
-        }
-        if (run.format.upOffset != 0) {
-            charFmt.setProperty(UserPropUpOffset, run.format.upOffset);
-        }
-        if (run.format.dnOffset != 0) {
-            charFmt.setProperty(UserPropDnOffset, run.format.dnOffset);
-        }
-        if (run.format.langId != 0) {
-            charFmt.setProperty(UserPropLangId, run.format.langId);
-        }
-        if (run.format.highlightIndex != 0) {
-            charFmt.setProperty(UserPropHighlightIndex, run.format.highlightIndex);
-        }
-        if (run.format.isAnchor) {
-            charFmt.setAnchor(true);
-            charFmt.setAnchorHref(QString::fromStdString(run.format.anchorHref));
-        }
-
+        QTextCharFormat charFmt = BuildCharFormat(run, doc, defaultFont);
         cursor.insertText(QString::fromUtf8(run.text.data(),
                                               static_cast<int>(run.text.size())),
                            charFmt);
@@ -306,11 +303,6 @@ constexpr std::array<BorderBrushSetter, 4> kBorderBrushSetters = {{
     &QTextTableCellFormat::setRightBorderBrush, &QTextTableCellFormat::setBottomBorderBrush,
 }};
 
-QColor ResolveBorderColor(int colorIdx, const RtfDocument& doc) {
-    const RtfColorEntry* col = ResolveColorEntry(colorIdx, doc.colors);
-    return col && colorIdx > 0 ? QColor(col->red, col->green, col->blue) : QColor();
-}
-
 void ApplyBorderToCellFormat(QTextTableCellFormat& cellFmt, TableSide side,
                                       int width, BorderStyle style, int colorIdx, const RtfDocument& doc) {
     if (width <= 0) return;
@@ -322,7 +314,7 @@ void ApplyBorderToCellFormat(QTextTableCellFormat& cellFmt, TableSide side,
         default: return;
     }
     double borderPt = HalfPointsToPoints(width);
-    QColor color = ResolveBorderColor(colorIdx, doc);
+    QColor color = ResolveColor(colorIdx, doc, 1);
     (cellFmt.*(kBorderSetters.at(side)))(borderPt);
     (cellFmt.*(kBorderStyleSetters.at(side)))(qtStyle);
     if (color.isValid()) (cellFmt.*(kBorderBrushSetters.at(side)))(QBrush(color));
@@ -398,18 +390,18 @@ void FlushTableRows(QTextCursor& cursor, std::vector<const RtfTableRowEntry*>& t
 
                 // Apply cell borders
                 TableCellBorders nb = NormalizeCellBorders(cellData.borders, rowEntry->rowBorders);
-                IterateTableSides([&](TableSide side) {
+                for (TableSide side : kTableSides) {
                     auto [w, s, col] = GetBorderValues(nb, side);
                     ApplyBorderToCellFormat(cellFmt, side, w, s, col, doc);
-                });
+                }
 
                 InsertRuns(cellCursor, runs, doc, defaultFont);
             } else {
                 // Empty cell — apply row borders
-                IterateTableSides([&](TableSide side) {
+                for (TableSide side : kTableSides) {
                     auto [w, s, col] = GetBorderValues(rowEntry->rowBorders, side);
                     ApplyBorderToCellFormat(cellFmt, side, w, s, col, doc);
-                });
+                }
             }
             cell.setFormat(cellFmt);
         }

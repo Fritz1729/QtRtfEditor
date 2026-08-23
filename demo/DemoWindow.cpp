@@ -18,18 +18,22 @@ DemoWindow::DemoWindow(QWidget* parent)
     statusBar()->showMessage("Ready");
 
     QToolBar* toolbar = addToolBar("Formatting");
-    _pToolbarBuilder = new ToolbarBuilder(toolbar, this);
-    _pToolbarBuilder->Build();
+    _upToolbarBuilder = std::make_unique<ToolbarBuilder>(toolbar, this);
+    _upToolbarBuilder->Build();
 
-    _pMenuBuilder = new MenuBuilder(menuBar(), this);
-    _pMenuBuilder->Build();
+    _upMenuBuilder = std::make_unique<MenuBuilder>(menuBar(), this);
+    _upMenuBuilder->Build();
 
     _pRecentFileHandler = new RecentFileHandler(this, this);
     showMaximized();
 }
 
+// Defined in the .cpp so the unique_ptr members see the complete
+// ToolbarBuilder/MenuBuilder types (only forward-declared in the header).
+DemoWindow::~DemoWindow() = default;
+
 QMenu* DemoWindow::RecentFilesMenu() const {
-    return _pMenuBuilder->RecentFilesMenu();
+    return _upMenuBuilder->RecentFilesMenu();
 }
 
 void DemoWindow::MergeFormatOnSelection(const QTextCharFormat& format) {

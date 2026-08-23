@@ -34,7 +34,7 @@ struct RtfControl {
     };
 
     enum class CharProp : uint8_t {
-        Bold, Italic, Underline, Subscript, Superscript, Strike, Kerning,
+        Bold, Italic, Subscript, Superscript, Strike, Kerning,
         Protect,
     };
     enum class ParaProp : uint8_t {

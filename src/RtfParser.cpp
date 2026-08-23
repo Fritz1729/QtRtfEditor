@@ -33,7 +33,7 @@ RtfDocument RtfParser::Parse(const string& rtf, int codePage) {
     Parse();
     FinalizeRun();
     // Flush current paragraph if it has content
-    FlushCurrentParagraph();
+    Rte::FlushCurrentParagraph(_doc, _currentParagraph, _scopes, _list);
     // Remove trailing empty paragraphs and table rows from elements
     RemoveTrailingEmptyElements();
 
@@ -43,10 +43,6 @@ RtfDocument RtfParser::Parse(const string& rtf, int codePage) {
 void RtfParser::SkipGroup() {
     // The group's own "{" has already been consumed by the caller.
     Rte::SkipGroup(_input);
-}
-
-const RtfControl* RtfParser::FindControl(const char* word) const {
-    return Rte::FindControl(word);
 }
 
 void RtfParser::Dispatch(const RtfControl& ctrl, int arg) {
@@ -79,7 +75,6 @@ void RtfParser::Dispatch(const RtfControl& ctrl, int arg) {
         case RtfControl::CharProp::Protect:
             _scopes.format.get().protected_ = on;
             break;
-        case RtfControl::CharProp::Underline:
         default:
             break;
         }
@@ -240,7 +235,7 @@ void RtfParser::Dispatch(const RtfControl& ctrl, int arg) {
             if (!_tableParser.InTable()) {
                 FinalizeRun();
                 if (ParagraphHasNonWhitespaceContent(_currentParagraph)) {
-                    FlushCurrentParagraph();
+                    Rte::FlushCurrentParagraph(_doc, _currentParagraph, _scopes, _list);
                 }
             }
         } else if (ctrl.value.tableCtrlWord == RtfControl::TableCtrlWord::Intbl) {
@@ -275,17 +270,13 @@ void RtfParser::HandleParagraph() {
         _tableParser.FlushOnParagraph();
     }
     FinalizeRun();
-    FlushCurrentParagraph();
+    Rte::FlushCurrentParagraph(_doc, _currentParagraph, _scopes, _list);
     // Create paragraph for content that follows.
     // \par resets tab stops and list state (paragraph-local) but preserves
     // alignment, indents, and spacing (which persist across paragraphs).
     _currentParagraph = {};
     _scopes.para.get().tabStops.clear();
     ResetListAndTabState(_scopes, _list);
-}
-
-void RtfParser::FlushCurrentParagraph() {
-    Rte::FlushCurrentParagraph(_doc, _currentParagraph, _scopes, _list);
 }
 
 void RtfParser::RemoveTrailingEmptyElements() {
@@ -351,8 +342,7 @@ void RtfParser::ParseGroup() {
 
         if (_input.ConsumeMatch("\\pict")) {
             _input.SkipWhitespace();
-            RtfPictState pict;
-            ParsePict(_input, _doc, _currentParagraph, _scopes, _list, pict);
+            ParsePict(_input, _doc, _currentParagraph, _scopes, _list);
             return;
         }
 

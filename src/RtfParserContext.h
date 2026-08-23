@@ -56,21 +56,6 @@ struct ListState {
     std::map<int, RtfListStyle> listIdToStyle;
 };
 
-struct RtfPictState {
-    std::string data;
-    std::string format;
-    int picw = 0;
-    int pich = 0;
-    int picwgoal = 0;
-    int pichgoal = 0;
-    int picscalex = 100;
-    int picscaley = 100;
-    int piccropl = 0;
-    int piccropr = 0;
-    int piccropt = 0;
-    int piccropb = 0;
-};
-
 void SkipGroup(InputReader& input);
 bool HasNonWhitespaceText(const std::vector<RtfRun>& runs);
 bool ParagraphHasNonWhitespaceContent(const RtfParagraph& p);
@@ -86,6 +71,6 @@ void ParseColortbl(InputReader& input, RtfDocument& doc);
 void ParseFonttbl(InputReader& input, RtfDocument& doc);
 void ParseListtable(InputReader& input, ListState& list);
 void ParsePict(InputReader& input, RtfDocument& doc, RtfParagraph& currentParagraph,
-               FormatScopes& scopes, ListState& list, RtfPictState& pict);
+                FormatScopes& scopes, ListState& list);
 
 } // namespace Rte

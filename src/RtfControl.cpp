@@ -127,7 +127,6 @@ constexpr RtfControl rtfControlTableEntries[] = {
     // \deffN: group-persistent per RTF 1.5/1.9.1 spec (pushed/popped with groups).
     DATA("deff",     Action::GroupPersistent,  0),
     DATA("deff0",    Action::GroupPersistent,  0),
-    DATA("qi",       Action::SetAlignment,     Qt::AlignJustify),
 
     // Header metadata (roundtrip preservation)
     DATA("pard",     Action::HeaderMetadata,   0),

@@ -3,6 +3,7 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include <stdexcept>
 #include <string>
 #include <vector>
 #include <variant>
@@ -40,7 +41,7 @@ enum class RtfLevelNfc : int {
     NoNumber = 255,
 };
 
-enum TableSide : size_t {
+enum TableSide : unsigned {
     Side_Left = 0,
     Side_Top = 1,
     Side_Right = 2,
@@ -62,11 +63,6 @@ constexpr std::array<const char*, 4> kCellBorderSideTags = {{
 constexpr std::array<const char*, 4> kCellPaddingTags = {{
     "clpadl", "clpadt", "clpadr", "clpadb"
 }};
-
-template<typename Fn>
-void IterateTableSides(Fn&& fn) {
-    for (TableSide side : kTableSides) fn(side);
-}
 
 enum class BorderStyle : uint8_t {
     None = 0,
@@ -121,6 +117,25 @@ enum class RtfImageFormat : uint8_t {
     Unknown,
 };
 
+// RtfImageFormat <-> RTF blip tag ("jpg"/"png"/"bmp")
+inline RtfImageFormat ImageFormatFromString(const std::string& s) {
+    if (s == "jpg") return RtfImageFormat::Jpeg;
+    if (s == "png") return RtfImageFormat::Png;
+    if (s == "bmp") return RtfImageFormat::Bmp;
+    return RtfImageFormat::Unknown;
+}
+
+inline const char* ImageFormatExtension(RtfImageFormat fmt) {
+    switch (fmt) {
+        case RtfImageFormat::Jpeg: return "jpg";
+        case RtfImageFormat::Png:  return "png";
+        case RtfImageFormat::Bmp:  return "bmp";
+        case RtfImageFormat::Unknown:
+        default:
+            throw std::runtime_error("unknown image format");
+    }
+}
+
 struct RtfImage {
     std::vector<uint8_t> data;
     RtfImageFormat format = RtfImageFormat::Unknown;
@@ -159,22 +174,16 @@ inline const RtfColorEntry* ResolveColorEntry(int idx, const std::vector<RtfColo
 inline TableCellBorders NormalizeCellBorders(const TableCellBorders& cellBorders,
                                               const TableCellBorders& rowBorders) {
     TableCellBorders normalized = cellBorders;
-    auto FillFromRow = [](int& cellVal, int& cellColor, BorderStyle& cellStyle,
-                                          int rowVal, int rowColor, BorderStyle rowStyle) {
+    for (const TableCellBorderMember& m : kBorderMembers) {
+        int& cellVal = normalized.*(m.width);
+        int& cellColor = normalized.*(m.color);
+        BorderStyle& cellStyle = normalized.*(m.style);
         if (cellVal <= 0 && cellStyle == BorderStyle::None) {
-            cellVal = rowVal;
-            cellColor = rowColor;
-            cellStyle = rowStyle;
+            cellVal = rowBorders.*(m.width);
+            cellColor = rowBorders.*(m.color);
+            cellStyle = rowBorders.*(m.style);
         }
-    };
-    FillFromRow(normalized.leftWidth, normalized.leftColor, normalized.leftStyle,
-                rowBorders.leftWidth, rowBorders.leftColor, rowBorders.leftStyle);
-    FillFromRow(normalized.topWidth, normalized.topColor, normalized.topStyle,
-                rowBorders.topWidth, rowBorders.topColor, rowBorders.topStyle);
-    FillFromRow(normalized.rightWidth, normalized.rightColor, normalized.rightStyle,
-                rowBorders.rightWidth, rowBorders.rightColor, rowBorders.rightStyle);
-    FillFromRow(normalized.bottomWidth, normalized.bottomColor, normalized.bottomStyle,
-                rowBorders.bottomWidth, rowBorders.bottomColor, rowBorders.bottomStyle);
+    }
     return normalized;
 }
 
@@ -189,6 +198,12 @@ constexpr double kHalfPtToPoint = 2.0;
 constexpr double kExpndToEm = 20.0;
 constexpr double kDpiToPoints = 96.0 / 72.0;
 constexpr int kDefaultTabStopTwips = 720;
+
+// Unit conversions (RTF stores twips and half-points; Qt uses points)
+inline int PointsToTwips(double pts) { return lround(pts * 20.0); }
+inline int PointsToHalfPoints(double pts) { return lround(pts * 2.0); }
+inline double TwipsToPoints(double twips) { return twips / 20.0; }
+inline double HalfPointsToPoints(double halfPoints) { return halfPoints / 2.0; }
 
 struct TabStop {
     int position;

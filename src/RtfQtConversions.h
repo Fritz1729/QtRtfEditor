@@ -21,16 +21,16 @@ constexpr int UserPropLangId = 1006;
 constexpr int UserPropParaDefaultFontIndex = 1007;
 constexpr int UserPropParaDefaultTabStopTwips = 1008;
 constexpr int UserPropHighlightIndex = 1009;
+constexpr int UserPropBlockPntextRtf = 1010;
+constexpr int UserPropUlStyle = 1011;
+constexpr int UserPropUlColorIndex = 1012;
+constexpr int UserPropSlMult = 1013;
+constexpr int UserPropBlockPntextFontFamily = 1014;
+constexpr int UserPropCellShading = 1015;
 constexpr const char* UserPropMetaDefaultLangId = "rtf_meta_defaultLangId";
 constexpr const char* UserPropMetaViewKind = "rtf_meta_viewKind";
 constexpr const char* UserPropMetaUcByteCount = "rtf_meta_ucByteCount";
 constexpr const char* UserPropMetaDefaultTabStopTwips = "rtf_meta_defaultTabStopTwips";
-constexpr int UserPropBlockPntextRtf = 1010;
-constexpr int UserPropBlockPntextFontFamily = 1014;
-constexpr int UserPropUlStyle = 1011;
-constexpr int UserPropUlColorIndex = 1012;
-constexpr int UserPropSlMult = 1013;
-constexpr int UserPropCellShading = 1015;
 
 // QByteArray <-> std::vector<uint8_t> conversion helpers (for RtfImage::data)
 inline std::vector<uint8_t> ByteArrayToVector(const QByteArray& ba) {
