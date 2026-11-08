@@ -199,12 +199,27 @@ static void InitDefaultFontFamily() {
 static int CustomMain(int argc, char **argv) {
     InitDefaultFontFamily();
 
-    if (argc != 2) {
+    // Split argv into the test-data directory and QtTest options to forward.
+    // -maxwarnings is consumed but never forwarded; the test runs unbounded.
+    QString testDataDir;
+    QVector<QString> forwarded;
+    for (int i = 1; i < argc; ++i) {
+        const QString arg = QString::fromUtf8(argv[i]);
+        if (arg == "-maxwarnings") {
+            if (i + 1 < argc)
+                ++i;
+        } else if (arg.startsWith('-')) {
+            forwarded.append(arg);
+        } else {
+            testDataDir = arg;
+        }
+    }
+
+    if (testDataDir.isEmpty()) {
         fprintf(stderr, "Usage: %s <testdata-directory>\n", argv[0]);
         return 1;
     }
 
-    QString testDataDir = QString::fromUtf8(argv[1]);
     {
         QDir dir(testDataDir);
         if (!dir.exists() || !dir.isReadable()) {
@@ -213,15 +228,31 @@ static int CustomMain(int argc, char **argv) {
         }
     }
 
-    QByteArray argv0 = argv[0];
-    int appArgc = 1;
-    char* appArgv = argv0.data();
-    QApplication app(appArgc, &appArgv);
+    // Build the argv handed to QTest: program name plus the forwarded options
+    // (the directory is a positional arg for us, not for QTest). Always add an
+    // unbounded message log so the roundtrip report is never truncated.
+    QStringList qArgs;
+    qArgs.append(QString::fromLocal8Bit(argv[0]));
+    for (const QString& option : forwarded) {
+        qArgs.append(option);
+    }
+    qArgs.append("-maxwarnings");
+    qArgs.append("0");
+
+    int appArgc = qArgs.size();
+    QVector<QByteArray> argData(appArgc);
+    QVector<char*> appArgv(appArgc);
+    for (int i = 0; i < appArgc; ++i) {
+        argData[i] = qArgs[i].toUtf8();
+        appArgv[i] = argData[i].data();
+    }
+
+    QApplication app(appArgc, appArgv.data());
     app.setApplicationName("test_roundtrip");
 
     TestRoundtrip test;
     test.SetCustomDir(testDataDir);
-    return QTest::qExec(&test, appArgc, &appArgv);
+    return QTest::qExec(&test, appArgc, appArgv.data());
 }
 
 int main(int argc, char **argv) {
