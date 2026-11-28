@@ -47,9 +47,6 @@ class TestSemanticComparison : public QObject {
 
 private slots:
     // True positives — must detect differences
-    void IdenticalRtf();
-    void IdenticalItalic();
-    void IdenticalUnderline();
     void DifferentText();
     void DifferentFormatting();
     void DifferentParagraphCount();
@@ -75,13 +72,11 @@ private slots:
 
     // Group-persistent: \deff — different default font index
     void DifferentDeff();
-    void IdenticalDeff();
     void DeffGroupPersistent();
     void DeffNestedGroupReverted();
 
     // Group-persistent: \deftab — different default tab stop
     void DifferentDeftab();
-    void IdenticalDeftab();
     void DeftabGroupPersistent();
     void DeftabNestedGroupReverted();
 
@@ -126,7 +121,6 @@ private slots:
     void DifferentExpnd();
     void DifferentUnderlineDashDot();
     void DifferentUnderlineDashDotDot();
-    void UnderlineStyleIdentical();
     void UnderlineAllStylesDistinct();
 
     // RE 2.0 — Semantic identity (must NOT flag as different)
@@ -176,7 +170,6 @@ private slots:
     // Hyperlinks — field parsing and roundtrip
     void HyperlinkExternalUrl();
     void HyperlinkInternalBookmark();
-    void HyperlinkIdentical();
     void HyperlinkDifferentUrl();
     void HyperlinkWithBold();
 
@@ -190,7 +183,6 @@ private slots:
     void DifferentTableCellWidth();
     void DifferentCellVertAlign();
     void DifferentCellBorders();
-    void TableWithEmptyCell();
     void TableWithLeadingEmptyCell();
     void TableWithMiddleEmptyCell();
     void TableWithFormatting();
@@ -240,24 +232,6 @@ private slots:
     void TwipsUnitsExportMargins();
     void DefaultDeftabTwips();
 };
-
-void TestSemanticComparison::IdenticalRtf() {
-    std::string rtfA = R"({\rtf1\ansi\deff0 Hello\par})";
-    std::string rtfB = R"({\rtf1\ansi\deff0 Hello\par})";
-    AssertRtfIdentical(rtfA, rtfB);
-}
-
-void TestSemanticComparison::IdenticalItalic() {
-    std::string rtfA = R"({\rtf1\ansi\deff0{\i Italic}\i0\par})";
-    std::string rtfB = R"({\rtf1\ansi\deff0{\i Italic}\i0\par})";
-    AssertRtfIdentical(rtfA, rtfB);
-}
-
-void TestSemanticComparison::IdenticalUnderline() {
-    std::string rtfA = R"({\rtf1\ansi\deff0{\ul Underlined}\ul0\par})";
-    std::string rtfB = R"({\rtf1\ansi\deff0{\ul Underlined}\ul0\par})";
-    AssertRtfIdentical(rtfA, rtfB);
-}
 
 void TestSemanticComparison::DifferentText() {
     std::string rtfA = R"({\rtf1\ansi\deff0 Hello\par})";
@@ -630,17 +604,6 @@ void TestSemanticComparison::DifferentUnderlineDashDotDot() {
     AssertRtfDifferent(rtfA, rtfB);
 }
 
-void TestSemanticComparison::UnderlineStyleIdentical() {
-    std::string rtfDashDot = R"({\rtf1\ansi\deff0{\uldashd DashDot}\ul0\par})";
-    std::string rtfDashDotDot = R"({\rtf1\ansi\deff0{\uldashdd DashDotDot}\ul0\par})";
-    std::string rtfDbl = R"({\rtf1\ansi\deff0{\uldb Double}\ul0\par})";
-    std::string rtfThick = R"({\rtf1\ansi\deff0{\ulth Thick}\ul0\par})";
-    AssertRtfIdentical(rtfDashDot, rtfDashDot);
-    AssertRtfIdentical(rtfDashDotDot, rtfDashDotDot);
-    AssertRtfIdentical(rtfDbl, rtfDbl);
-    AssertRtfIdentical(rtfThick, rtfThick);
-}
-
 void TestSemanticComparison::UnderlineAllStylesDistinct() {
     std::string rtfSolid = R"({\rtf1\ansi\deff0{\ul Solid}\ul0\par})";
     std::string rtfDotted = R"({\rtf1\ansi\deff0{\uld Dotted}\ul0\par})";
@@ -803,11 +766,11 @@ void TestSemanticComparison::EscapedBackslashWithBraces() {
 }
 
 void TestSemanticComparison::EscapedBackslashRoundtrip() {
-    // RTF with \\ should roundtrip: parse → save → parse should yield identical structure
-    std::string rtfA = R"({\rtf1\ansi\deff0 Path: C:\\Users\\test\par})";
-    RtfDocument doc = RtfParser{}.Parse(rtfA);
-    QVERIFY(doc.elements.size() >= 1);
-    AssertRtfIdentical(rtfA, rtfA);
+    // A literal backslash (\\) must survive an import → export roundtrip
+    std::string rtf = R"({\rtf1\ansi\deff0 Path: C:\\Users\\test\par})";
+    Rte::RichTextEdit editor;
+    editor.Load(rtf, Rte::FormatMode::Rtf);
+    AssertRtfIdentical(rtf, editor.Save(Rte::FormatMode::Rtf));
 }
 
 void TestSemanticComparison::EmptyParagraphsPreserved() {
@@ -984,12 +947,6 @@ void TestSemanticComparison::DifferentCellBorders() {
     AssertRtfDifferent(rtfA, rtfB);
 }
 
-void TestSemanticComparison::TableWithEmptyCell() {
-    std::string rtfA = R"({\rtf1\ansi\deff0{\trowd \cellx2000 \cellx4000 \intbl A\cell \cell \row}})";
-    std::string rtfB = R"({\rtf1\ansi\deff0{\trowd \cellx2000 \cellx4000 \intbl A\cell \cell \row}})";
-    AssertRtfIdentical(rtfA, rtfB);
-}
-
 void TestSemanticComparison::TableWithLeadingEmptyCell() {
     // Per the RTF grammar a cell is "<textpar>+ \cell", so a canonical empty
     // cell is "\intbl \cell". This pins the 2-cell [empty, B] result.
@@ -1149,8 +1106,10 @@ void TestSemanticComparison::SemanticPlainVsManualReset() {
 }
 
 void TestSemanticComparison::SemanticPardVsManualReset() {
-    std::string rtfA = R"({\rtf1\ansi\deff0\li500\qc Centered\pard\ql Left\par})";
-    std::string rtfB = R"({\rtf1\ansi\deff0\li500\qc Centered\pard\ql Left\par})";
+    // \pard (reset to defaults) and an explicit zeroing of each paragraph
+    // property must produce the same second paragraph.
+    std::string rtfA = R"({\rtf1\ansi\deff0\li500\fi200\ri300\qc\sb100\sa200 First\pard\ql Second\par})";
+    std::string rtfB = R"({\rtf1\ansi\deff0\li500\fi200\ri300\qc\sb100\sa200 First\li0\fi0\ri0\sb0\sa0\ql Second\par})";
     AssertRtfIdentical(rtfA, rtfB);
 }
 
@@ -1158,12 +1117,6 @@ void TestSemanticComparison::DifferentDeff() {
     std::string rtfA = R"({\rtf1\ansi\deff0 Text\par})";
     std::string rtfB = R"({\rtf1\ansi\deff1 Text\par})";
     AssertRtfDifferent(rtfA, rtfB);
-}
-
-void TestSemanticComparison::IdenticalDeff() {
-    std::string rtfA = R"({\rtf1\ansi\deff0 Text\par})";
-    std::string rtfB = R"({\rtf1\ansi\deff0 Text\par})";
-    AssertRtfIdentical(rtfA, rtfB);
 }
 
 void TestSemanticComparison::DeffGroupPersistent() {
@@ -1176,22 +1129,28 @@ void TestSemanticComparison::DeffGroupPersistent() {
 }
 
 void TestSemanticComparison::DeffNestedGroupReverted() {
-    // Nested group reverts to outer \deff
-    std::string rtfA = R"({\rtf1\ansi\deff0 {\deff1 {\deff2\pard\plain\f2 Deep\par}\pard\plain\f1 Mid\par}\pard\plain\f0 Outer\par})";
-    std::string rtfB = R"({\rtf1\ansi\deff0 {\deff1 {\deff2\pard\plain\f2 Deep\par}\pard\plain\f1 Mid\par}\pard\plain\f0 Outer\par})";
-    AssertRtfIdentical(rtfA, rtfB);
+    // A \deff in the inner group must not leak into the following paragraph:
+    // in A, Mid's default font reverts to the outer \deff1; in B, the inner
+    // \deff2 value stays in scope for Mid.
+    std::string fonttbl =
+        "{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}"
+        "{\\f1\\fswiss\\fcharset0 Times New Roman;}"
+        "{\\f2\\fswiss\\fcharset0 Courier New;}}";
+    std::string rtfA =
+        "{\\rtf1\\ansi\\deff0" + fonttbl +
+        " {\\deff1 {\\deff2\\pard\\plain\\f2 Deep\\par}\\pard\\plain\\f1 Mid\\par}"
+        "\\pard\\plain\\f0 Outer\\par}";
+    std::string rtfB =
+        "{\\rtf1\\ansi\\deff0" + fonttbl +
+        " {\\deff1 {\\deff2\\pard\\plain\\f2 Deep\\par}\\pard\\deff2\\plain\\f1 Mid\\par}"
+        "\\pard\\plain\\f0 Outer\\par}";
+    AssertRtfDifferent(rtfA, rtfB);
 }
 
 void TestSemanticComparison::DifferentDeftab() {
     std::string rtfA = R"({\rtf1\ansi\deff0\deftab180 Text\par})";
     std::string rtfB = R"({\rtf1\ansi\deff0\deftab360 Text\par})";
     AssertRtfDifferent(rtfA, rtfB);
-}
-
-void TestSemanticComparison::IdenticalDeftab() {
-    std::string rtfA = R"({\rtf1\ansi\deff0\deftab720 Text\par})";
-    std::string rtfB = R"({\rtf1\ansi\deff0\deftab720 Text\par})";
-    AssertRtfIdentical(rtfA, rtfB);
 }
 
 void TestSemanticComparison::DeftabGroupPersistent() {
@@ -1202,10 +1161,12 @@ void TestSemanticComparison::DeftabGroupPersistent() {
 }
 
 void TestSemanticComparison::DeftabNestedGroupReverted() {
-    // Nested group reverts to outer \deftab
+    // A \deftab in the inner group must not leak into the following paragraph:
+    // in A, Mid's default tab stop reverts to the outer \deftab360; in B, the
+    // inner \deftab540 value stays in scope for Mid.
     std::string rtfA = R"({\rtf1\ansi\deff0\deftab180 {\deftab360 {\deftab540\pard\plain Deep\par}\pard\plain Mid\par}\pard\plain Outer\par})";
-    std::string rtfB = R"({\rtf1\ansi\deff0\deftab180 {\deftab360 {\deftab540\pard\plain Deep\par}\pard\plain Mid\par}\pard\plain Outer\par})";
-    AssertRtfIdentical(rtfA, rtfB);
+    std::string rtfB = R"({\rtf1\ansi\deff0\deftab180 {\deftab360 {\deftab540\pard\plain Deep\par}\pard\deftab540\plain Mid\par}\pard\plain Outer\par})";
+    AssertRtfDifferent(rtfA, rtfB);
 }
 
 void TestSemanticComparison::HyperlinkExternalUrl() {
@@ -1243,13 +1204,6 @@ void TestSemanticComparison::HyperlinkInternalBookmark() {
         }
     }
     QVERIFY(found);
-}
-
-void TestSemanticComparison::HyperlinkIdentical() {
-    // Two RTF with same hyperlink should be identical
-    std::string rtfA = R"({\rtf1\ansi\deff0{\field{\*\fldinst HYPERLINK "https://example.com"}{\*\fldrslt Link text}}\par})";
-    std::string rtfB = R"({\rtf1\ansi\deff0{\field{\*\fldinst HYPERLINK "https://example.com"}{\*\fldrslt Link text}}\par})";
-    AssertRtfIdentical(rtfA, rtfB);
 }
 
 void TestSemanticComparison::HyperlinkDifferentUrl() {
