@@ -19,6 +19,7 @@
 #include <QColor>
 #include <QImageReader>
 #include <QBuffer>
+#include <QVariant>
 
 using namespace std;
 
@@ -39,27 +40,27 @@ QColor ResolveColor(int idx, const RtfDocument& doc, int minIdx = 0) {
     return col ? QColor(col->red, col->green, col->blue) : QColor();
 }
 
-QTextCharFormat BuildCharFormat(const RtfRun& run, const RtfDocument& doc,
+QTextCharFormat BuildCharFormat(const RtfRunFormat& fmt, const RtfDocument& doc,
                                 const QFont& defaultFont) {
     QTextCharFormat charFmt;
 
-    if (run.format.fontSize > 0) {
-        charFmt.setFontPointSize(run.format.fontSize / kHalfPtToPoint);
+    if (fmt.fontSize > 0) {
+        charFmt.setFontPointSize(fmt.fontSize / kHalfPtToPoint);
     }
-    if (run.format.bold) {
+    if (fmt.bold) {
         charFmt.setFontWeight(QFont::Bold);
     }
-    if (run.format.italic) {
+    if (fmt.italic) {
         charFmt.setFontItalic(true);
     }
-    if (run.format.strikeOut) {
+    if (fmt.strikeOut) {
         charFmt.setFontStrikeOut(true);
     }
 
-    if (run.format.fontIndex >= 0 &&
-        run.format.fontIndex < static_cast<int>(doc.fonts.size())) {
+    if (fmt.fontIndex >= 0 &&
+        fmt.fontIndex < static_cast<int>(doc.fonts.size())) {
         const RtfFontEntry& fontEntry =
-            doc.fonts[static_cast<std::size_t>(run.format.fontIndex)];
+            doc.fonts[static_cast<std::size_t>(fmt.fontIndex)];
         QString fam = QString::fromStdString(fontEntry.family);
         if (!fam.isEmpty()) {
             QStringList families = {fam};
@@ -73,69 +74,69 @@ QTextCharFormat BuildCharFormat(const RtfRun& run, const RtfDocument& doc,
         }
     }
 
-    QColor fgColor = ResolveColor(run.format.colorIndex, doc);
+    QColor fgColor = ResolveColor(fmt.colorIndex, doc);
     if (fgColor.isValid()) charFmt.setForeground(fgColor);
 
-    QColor bgColor = ResolveColor(run.format.bgColorIndex, doc);
+    QColor bgColor = ResolveColor(fmt.bgColorIndex, doc);
     if (bgColor.isValid()) charFmt.setBackground(QBrush(bgColor));
 
-    if (run.format.underline) {
-        QTextCharFormat::UnderlineStyle qtUlStyle = QtUlStyleFor(run.format.underlineStyle);
+    if (fmt.underline) {
+        QTextCharFormat::UnderlineStyle qtUlStyle = QtUlStyleFor(fmt.underlineStyle);
         if (qtUlStyle == QTextCharFormat::SingleUnderline ||
             qtUlStyle == QTextCharFormat::NoUnderline) {
             charFmt.setFontUnderline(true);
         } else {
             charFmt.setUnderlineStyle(qtUlStyle);
         }
-        int ulRaw = static_cast<int>(run.format.underlineStyle);
+        int ulRaw = static_cast<int>(fmt.underlineStyle);
         if (ulRaw > static_cast<int>(RtfUnderlineStyle::SpellCheck))
             charFmt.setProperty(UserPropUlStyle, ulRaw);
     }
-    if (run.format.ulColorIndex > 0) {
-        QColor ulColor = ResolveColor(run.format.ulColorIndex, doc);
+    if (fmt.ulColorIndex > 0) {
+        QColor ulColor = ResolveColor(fmt.ulColorIndex, doc);
         if (ulColor.isValid()) {
             charFmt.setProperty(UserPropUlColorIndex, ColorToRgbString(ulColor));
         }
     }
 
-    if (run.format.capitalization == QFont::AllUppercase) {
+    if (fmt.capitalization == QFont::AllUppercase) {
         charFmt.setFontCapitalization(QFont::AllUppercase);
-    } else if (run.format.capitalization == QFont::SmallCaps) {
+    } else if (fmt.capitalization == QFont::SmallCaps) {
         charFmt.setFontCapitalization(QFont::SmallCaps);
     }
 
-    if (run.format.kerning) {
+    if (fmt.kerning) {
         charFmt.setFontKerning(true);
     }
-    if (run.format.expnd != 0) {
-        double ptSize = run.format.fontSize > 0 ? run.format.fontSize / kHalfPtToPoint : defaultFont.pointSizeF();
-        charFmt.setFontLetterSpacing(run.format.expnd / kExpndToEm * ptSize);
+    if (fmt.expnd != 0) {
+        double ptSize = fmt.fontSize > 0 ? fmt.fontSize / kHalfPtToPoint : defaultFont.pointSizeF();
+        charFmt.setFontLetterSpacing(fmt.expnd / kExpndToEm * ptSize);
     }
 
-    if (run.format.superscript) {
+    if (fmt.superscript) {
         charFmt.setVerticalAlignment(QTextCharFormat::AlignSuperScript);
-    } else if (run.format.subscript) {
+    } else if (fmt.subscript) {
         charFmt.setVerticalAlignment(QTextCharFormat::AlignSubScript);
     }
 
-    if (run.format.protected_) {
+    if (fmt.protected_) {
         charFmt.setProperty(UserPropProtect, true);
     }
-    if (run.format.upOffset != 0) {
-        charFmt.setProperty(UserPropUpOffset, run.format.upOffset);
+    if (fmt.upOffset != 0) {
+        charFmt.setProperty(UserPropUpOffset, fmt.upOffset);
     }
-    if (run.format.dnOffset != 0) {
-        charFmt.setProperty(UserPropDnOffset, run.format.dnOffset);
+    if (fmt.dnOffset != 0) {
+        charFmt.setProperty(UserPropDnOffset, fmt.dnOffset);
     }
-    if (run.format.langId != 0) {
-        charFmt.setProperty(UserPropLangId, run.format.langId);
+    if (fmt.langId != 0) {
+        charFmt.setProperty(UserPropLangId, fmt.langId);
     }
-    if (run.format.highlightIndex != 0) {
-        charFmt.setProperty(UserPropHighlightIndex, run.format.highlightIndex);
+    if (fmt.highlightIndex != 0) {
+        charFmt.setProperty(UserPropHighlightIndex, fmt.highlightIndex);
     }
-    if (run.format.isAnchor) {
+    if (fmt.isAnchor) {
         charFmt.setAnchor(true);
-        charFmt.setAnchorHref(QString::fromStdString(run.format.anchorHref));
+        charFmt.setAnchorHref(QString::fromStdString(fmt.anchorHref));
     }
 
     return charFmt;
@@ -146,7 +147,7 @@ void InsertRuns(QTextCursor& cursor, const std::vector<RtfRun>& runs,
     for (const RtfRun& run : runs) {
         // Skip \pntext runs — content is structural list marker, not paragraph body
         if (run.format.inPntext) continue;
-        QTextCharFormat charFmt = BuildCharFormat(run, doc, defaultFont);
+        QTextCharFormat charFmt = BuildCharFormat(run.format, doc, defaultFont);
         cursor.insertText(QString::fromUtf8(run.text.data(),
                                               static_cast<int>(run.text.size())),
                            charFmt);
@@ -213,13 +214,22 @@ void BuildParagraph(QTextCursor& cursor, const RtfParagraph& para,
     curFmt.setProperty(UserPropParaDefaultTabStopTwips, para.defaultTabStopTwips);
     if (!para.pntextRtf.empty()) {
         curFmt.setProperty(UserPropBlockPntextRtf, QString::fromLatin1(para.pntextRtf.c_str()));
+        // Full character format in effect when the group opens (carried over).
+        // Re-emitted before the group on export so the marker's effective
+        // format is preserved.
+        curFmt.setProperty(UserPropBlockPntextCharFormat,
+                           QVariant::fromValue(BuildCharFormat(para.pntextOpenFormat, doc, defaultFont)));
+        // The marker's own font family (first pntext run's font, which may
+        // differ from the opening font) — used to re-map \f references in the
+        // raw fragment.
         for (const RtfRun& run : para.runs) {
-            if (run.format.inPntext && run.format.fontIndex >= 0 &&
+            if (!run.format.inPntext) continue;
+            if (run.format.fontIndex >= 0 &&
                 run.format.fontIndex < static_cast<int>(doc.fonts.size())) {
-                const RtfFontEntry& fe = doc.fonts[static_cast<size_t>(run.format.fontIndex)];
+                const RtfFontEntry& fe = doc.fonts[static_cast<std::size_t>(run.format.fontIndex)];
                 curFmt.setProperty(UserPropBlockPntextFontFamily, QString::fromStdString(fe.family));
-                break;
             }
+            break;
         }
     }
     if (para.format.slMult != 1) {

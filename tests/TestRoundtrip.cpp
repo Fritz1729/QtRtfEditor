@@ -13,7 +13,6 @@
 using namespace Rte;
 
 static const char* const kSkippedFiles[] = {
-    "font-size-pntext-order.rtf",  // \fs before \pntext — format preservation across pntext boundary
     "tables-merged.rtf",           // \clmrg — merged cells out of scope
     nullptr
 };

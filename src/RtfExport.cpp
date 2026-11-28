@@ -445,7 +445,16 @@ struct BlockExportContext {
     void ExportBlock(const QTextBlock& block, bool isTableCell, bool justAfterTable = false);
 
     void EmitTextRuns(const QTextBlock& block, const vector<AnchorRange>& anchorRanges,
-                      const map<size_t, size_t>& fragToAnchorRange, bool inListGroup);
+                      const map<size_t, size_t>& fragToAnchorRange, bool inListGroup,
+                      const RtfRunFormat& initialLastEmitted);
+
+    // Convert a QTextCharFormat to the RtfRunFormat this export emits,
+    // resolving font/color indices against this document's tables.
+    RtfRunFormat CharFormatToRtfRunFormat(const QTextCharFormat& charFmt) const;
+
+    // Emit the tags that transition lastEmitted to cur (turn-offs then
+    // turn-ons) and update lastEmitted to cur.
+    void EmitFormatDelta(const RtfRunFormat& cur, RtfRunFormat& lastEmitted, bool firstRun);
 
     void CloseBlockGroups(bool plain, bool inListGroup) {
         if (plain) out << "\\plain";
@@ -484,6 +493,15 @@ void BlockExportContext::ExportBlock(const QTextBlock& block, bool isTableCell, 
 
     EmitParaFormattingIfNeeded(out, blockFmt, lastParaFmt, lastParaFmtSet);
 
+    // The character format state entering the block: the font is carried over
+    // from the previous block, everything else is default (the prior block
+    // ended with \plain or at default). This is the baseline for the pntext
+    // opening format and the body's starting lastEmitted.
+    RtfRunFormat initialLastEmitted;
+    initialLastEmitted.colorIndex = 0;
+    initialLastEmitted.bgColorIndex = 0;
+    initialLastEmitted.fontIndex = carriedOverFormat.fontIndex;
+
     // Emit \pntext group if the block has pntext content stored
     QString pntext = blockFmt.property(UserPropBlockPntextRtf).toString();
     if (!pntext.isEmpty()) {
@@ -508,7 +526,22 @@ void BlockExportContext::ExportBlock(const QTextBlock& block, bool isTableCell, 
                 }
             }
         }
-        out << "{\\pntext" << pntextRtf << "}";
+        // Re-emit the marker's opening (carried-over) format before the group
+        // so its effective format is preserved; the group's inline changes stay
+        // in the raw fragment. initialLastEmitted becomes the opening state,
+        // which the body inherits.
+        QVariant cfVar = blockFmt.property(UserPropBlockPntextCharFormat);
+        if (cfVar.isValid() && cfVar.canConvert<QTextCharFormat>()) {
+            RtfRunFormat pntextFmt = CharFormatToRtfRunFormat(cfVar.value<QTextCharFormat>());
+            EmitFormatDelta(pntextFmt, initialLastEmitted, /*firstRun=*/true);
+        }
+        // The captured fragment excludes the delimiter after \pntext; restore
+        // it when the fragment starts with a literal, so \pntext stays a
+        // control word and is not read as e.g. \pntextm.
+        out << "{\\pntext";
+        if (!pntextRtf.empty() && isalnum(static_cast<unsigned char>(pntextRtf.front())))
+            out << ' ';
+        out << pntextRtf << "}";
     }
 
     {
@@ -567,19 +600,97 @@ void BlockExportContext::ExportBlock(const QTextBlock& block, bool isTableCell, 
         map<size_t, size_t> fragToAnchorRange;
         CollectAnchorRanges(block, anchorRanges, fragToAnchorRange);
 
-        EmitTextRuns(block, anchorRanges, fragToAnchorRange, inListGroup);
+        EmitTextRuns(block, anchorRanges, fragToAnchorRange, inListGroup, initialLastEmitted);
     }
+}
+
+RtfRunFormat BlockExportContext::CharFormatToRtfRunFormat(const QTextCharFormat& charFmt) const {
+    RtfRunFormat cur;
+    qreal ptSize = charFmt.fontPointSize();
+    if (ptSize <= 0) ptSize = defaultFont.pointSizeF();
+    cur.fontSize = static_cast<int>(ptSize * kHalfPtToPoint);
+
+    QString fam;
+    QStringList fFams = charFmt.fontFamilies().toStringList();
+    fam = fFams.isEmpty() ? QString() : fFams.first();
+    if (fam.isEmpty()) fam = defaultFont.family();
+    auto fIt = fontMap.find(fam.toStdString());
+    cur.fontIndex = (fIt != fontMap.end()) ? fIt->second : defaultFontIdx;
+
+    cur.colorIndex = LookupColorIndex(charFmt.foreground().color(), colorList);
+    if (charFmt.background().style() != Qt::NoBrush)
+        cur.bgColorIndex = LookupColorIndex(charFmt.background().color(), bgColorList);
+    else
+        cur.bgColorIndex = 0;
+
+    cur.bold = charFmt.fontWeight() >= QFont::Bold;
+    cur.italic = charFmt.fontItalic();
+    cur.strikeOut = charFmt.fontStrikeOut();
+    cur.superscript = charFmt.verticalAlignment() == QTextCharFormat::AlignSuperScript;
+    cur.subscript = charFmt.verticalAlignment() == QTextCharFormat::AlignSubScript;
+    cur.underlineStyle = EffectiveUnderlineStyle(charFmt);
+    cur.capitalization = charFmt.fontCapitalization();
+    cur.kerning = charFmt.fontKerning();
+    cur.protected_ = charFmt.property(UserPropProtect).toBool();
+    cur.upOffset = charFmt.property(UserPropUpOffset).toInt();
+    cur.dnOffset = charFmt.property(UserPropDnOffset).toInt();
+    cur.langId = charFmt.property(UserPropLangId).toInt();
+    cur.highlightIndex = charFmt.property(UserPropHighlightIndex).toInt();
+    QColor ulCol = ParseRgbString(charFmt.property(UserPropUlColorIndex).toString());
+    if (ulCol.isValid())
+        cur.ulColorIndex = LookupColorIndex(ulCol, colorList);
+    qreal spacing = charFmt.fontLetterSpacing();
+    if (spacing > 0) {
+        cur.expnd = lround(spacing * kExpndToEm / ptSize);
+    }
+    return cur;
+}
+
+void BlockExportContext::EmitFormatDelta(const RtfRunFormat& cur, RtfRunFormat& lastEmitted, bool firstRun) {
+    // Turn off attributes that are off in cur but on in lastEmitted. For a
+    // first run lastEmitted is the state carried in (the block baseline, or a
+    // pntext opening format), so this also clears attributes a pntext marker
+    // set that the body does not inherit.
+    WriteConditionalFormatOff(out, cur, lastEmitted, true);
+
+    if (firstRun || cur.fontSize != lastEmitted.fontSize)
+        out << "\\fs" << cur.fontSize << ' ';
+    if (cur.fontIndex != lastEmitted.fontIndex)
+        out << "\\f" << cur.fontIndex << ' ';
+    if (cur.colorIndex != lastEmitted.colorIndex)
+        out << "\\cf" << cur.colorIndex << ' ';
+    if (cur.bgColorIndex != lastEmitted.bgColorIndex)
+        out << "\\cb" << cur.bgColorIndex << ' ';
+    if (cur.bold && !lastEmitted.bold) out << "\\b ";
+    if (cur.italic && !lastEmitted.italic) out << "\\i ";
+    if (cur.strikeOut && !lastEmitted.strikeOut) out << "\\strike ";
+    if (cur.underlineStyle != RtfUnderlineStyle::NoUnderline && cur.underlineStyle != lastEmitted.underlineStyle)
+        out << UnderlineStyleTag(cur.underlineStyle) << ' ';
+    if (cur.superscript && !lastEmitted.superscript) out << "\\super ";
+    if (cur.subscript && !lastEmitted.subscript) out << "\\sub ";
+    if (cur.capitalization != QFont::MixedCase && cur.capitalization != lastEmitted.capitalization) {
+        if (cur.capitalization == QFont::AllUppercase) out << "\\caps ";
+        if (cur.capitalization == QFont::SmallCaps) out << "\\scaps ";
+    }
+    if (cur.kerning && !lastEmitted.kerning) out << "\\kerning ";
+    if (cur.expnd != lastEmitted.expnd) out << "\\expnd" << cur.expnd << ' ';
+    if (cur.protected_ && !lastEmitted.protected_) out << "\\protect ";
+    if (cur.upOffset != lastEmitted.upOffset) out << "\\up" << cur.upOffset << ' ';
+    if (cur.dnOffset != lastEmitted.dnOffset) out << "\\dn" << cur.dnOffset << ' ';
+    if (cur.langId != lastEmitted.langId) out << "\\lang" << cur.langId << ' ';
+    if (cur.highlightIndex != lastEmitted.highlightIndex) out << "\\highlight" << cur.highlightIndex << ' ';
+    if (cur.ulColorIndex != lastEmitted.ulColorIndex) out << "\\ulc" << cur.ulColorIndex << ' ';
+
+    lastEmitted = cur;
 }
 
 void BlockExportContext::EmitTextRuns(const QTextBlock& block,
                                       const vector<AnchorRange>& anchorRanges,
                                       const map<size_t, size_t>& fragToAnchorRange,
-                                      bool inListGroup) {
+                                      bool inListGroup,
+                                      const RtfRunFormat& initialLastEmitted) {
     RtfRunFormat prev;
-    RtfRunFormat lastEmitted{};
-    lastEmitted.colorIndex = 0;
-    lastEmitted.bgColorIndex = 0;
-    lastEmitted.fontIndex = carriedOverFormat.fontIndex;
+    RtfRunFormat lastEmitted = initialLastEmitted;
     bool firstRun = true;
 
     // Anchor tracking
@@ -608,79 +719,10 @@ void BlockExportContext::EmitTextRuns(const QTextBlock& block,
 
         QTextCharFormat charFmt = frag.charFormat();
 
-        RtfRunFormat cur;
-        qreal ptSize = charFmt.fontPointSize();
-        if (ptSize <= 0) ptSize = defaultFont.pointSizeF();
-        cur.fontSize = static_cast<int>(ptSize * kHalfPtToPoint);
-
-        QString fam;
-        QStringList fFams = charFmt.fontFamilies().toStringList();
-        fam = fFams.isEmpty() ? QString() : fFams.first();
-        if (fam.isEmpty()) fam = defaultFont.family();
-        auto fIt = fontMap.find(fam.toStdString());
-        cur.fontIndex = (fIt != fontMap.end()) ? fIt->second : defaultFontIdx;
-
-        cur.colorIndex = LookupColorIndex(charFmt.foreground().color(), colorList);
-        if (charFmt.background().style() != Qt::NoBrush)
-            cur.bgColorIndex = LookupColorIndex(charFmt.background().color(), bgColorList);
-        else
-            cur.bgColorIndex = 0;
-
-        cur.bold = charFmt.fontWeight() >= QFont::Bold;
-        cur.italic = charFmt.fontItalic();
-        cur.strikeOut = charFmt.fontStrikeOut();
-        cur.superscript = charFmt.verticalAlignment() == QTextCharFormat::AlignSuperScript;
-        cur.subscript = charFmt.verticalAlignment() == QTextCharFormat::AlignSubScript;
-        cur.underlineStyle = EffectiveUnderlineStyle(charFmt);
-        cur.capitalization = charFmt.fontCapitalization();
-        cur.kerning = charFmt.fontKerning();
-        cur.protected_ = charFmt.property(UserPropProtect).toBool();
-        cur.upOffset = charFmt.property(UserPropUpOffset).toInt();
-        cur.dnOffset = charFmt.property(UserPropDnOffset).toInt();
-        cur.langId = charFmt.property(UserPropLangId).toInt();
-        cur.highlightIndex = charFmt.property(UserPropHighlightIndex).toInt();
-        QColor ulCol = ParseRgbString(charFmt.property(UserPropUlColorIndex).toString());
-        if (ulCol.isValid())
-            cur.ulColorIndex = LookupColorIndex(ulCol, colorList);
-        qreal spacing = charFmt.fontLetterSpacing();
-        if (spacing > 0) {
-            cur.expnd = lround(spacing * kExpndToEm / ptSize);
-        }
+        RtfRunFormat cur = CharFormatToRtfRunFormat(charFmt);
 
         if (firstRun || cur != prev) {
-            if (!firstRun) {
-                WriteConditionalFormatOff(out, cur, lastEmitted, true);
-            }
-
-            if (firstRun || cur.fontSize != lastEmitted.fontSize)
-                out << "\\fs" << cur.fontSize << ' ';
-            if (cur.fontIndex != lastEmitted.fontIndex)
-                out << "\\f" << cur.fontIndex << ' ';
-            if (cur.colorIndex != lastEmitted.colorIndex)
-                out << "\\cf" << cur.colorIndex << ' ';
-            if (cur.bgColorIndex != lastEmitted.bgColorIndex)
-                out << "\\cb" << cur.bgColorIndex << ' ';
-            if (cur.bold && !lastEmitted.bold) out << "\\b ";
-            if (cur.italic && !lastEmitted.italic) out << "\\i ";
-            if (cur.strikeOut && !lastEmitted.strikeOut) out << "\\strike ";
-            if (cur.underlineStyle != RtfUnderlineStyle::NoUnderline && cur.underlineStyle != lastEmitted.underlineStyle)
-                out << UnderlineStyleTag(cur.underlineStyle) << ' ';
-            if (cur.superscript && !lastEmitted.superscript) out << "\\super ";
-            if (cur.subscript && !lastEmitted.subscript) out << "\\sub ";
-            if (cur.capitalization != QFont::MixedCase && cur.capitalization != lastEmitted.capitalization) {
-                if (cur.capitalization == QFont::AllUppercase) out << "\\caps ";
-                if (cur.capitalization == QFont::SmallCaps) out << "\\scaps ";
-            }
-            if (cur.kerning && !lastEmitted.kerning) out << "\\kerning ";
-            if (cur.expnd != lastEmitted.expnd) out << "\\expnd" << cur.expnd << ' ';
-            if (cur.protected_ && !lastEmitted.protected_) out << "\\protect ";
-            if (cur.upOffset != lastEmitted.upOffset) out << "\\up" << cur.upOffset << ' ';
-            if (cur.dnOffset != lastEmitted.dnOffset) out << "\\dn" << cur.dnOffset << ' ';
-            if (cur.langId != lastEmitted.langId) out << "\\lang" << cur.langId << ' ';
-            if (cur.highlightIndex != lastEmitted.highlightIndex) out << "\\highlight" << cur.highlightIndex << ' ';
-            if (cur.ulColorIndex != lastEmitted.ulColorIndex) out << "\\ulc" << cur.ulColorIndex << ' ';
-
-            lastEmitted = cur;
+            EmitFormatDelta(cur, lastEmitted, firstRun);
         }
 
         out << RtfEscape(frag.text());
@@ -698,13 +740,15 @@ void BlockExportContext::EmitTextRuns(const QTextBlock& block,
         it++;
     }
 
-    if (!firstRun) {
-        bool plainEmitted = WritePlainTextOff(out, lastEmitted);
-        if (plainEmitted) {
-            carriedOverFormat.fontIndex = defaultFontIdx;
-        } else {
-            carriedOverFormat.fontIndex = lastEmitted.fontIndex;
-        }
+    // Settle the character-format state entering the next block: turn off any
+    // active format and record the carried font. With no emitted runs,
+    // lastEmitted is the block's starting state — for a pntext block that
+    // includes the re-emitted marker opening format, which is still in effect.
+    bool plainEmitted = WritePlainTextOff(out, lastEmitted);
+    if (plainEmitted) {
+        carriedOverFormat.fontIndex = defaultFontIdx;
+    } else {
+        carriedOverFormat.fontIndex = lastEmitted.fontIndex;
     }
     CloseBlockGroups(false, inListGroup);
 }
@@ -780,10 +824,29 @@ void CollectDocumentResources(const QTextDocument& document, const QFont& defaul
             it++;
         }
 
-        // Collect fonts from pntext content (not in document fragments)
+        // Collect fonts/colors from pntext content (not in document fragments):
+        // the marker's own font, plus the opening format's font and colors.
         QString pntextFam = block.blockFormat().property(UserPropBlockPntextFontFamily).toString();
         if (!pntextFam.isEmpty() && res.fontMap.find(pntextFam.toStdString()) == res.fontMap.end()) {
             res.fontMap[pntextFam.toStdString()] = ++idx;
+        }
+        QVariant pntextCfVar = block.blockFormat().property(UserPropBlockPntextCharFormat);
+        if (pntextCfVar.isValid() && pntextCfVar.canConvert<QTextCharFormat>()) {
+            QTextCharFormat pntextCf = pntextCfVar.value<QTextCharFormat>();
+            QStringList cfFams = pntextCf.fontFamilies().toStringList();
+            if (!cfFams.isEmpty() &&
+                res.fontMap.find(cfFams.first().toStdString()) == res.fontMap.end()) {
+                res.fontMap[cfFams.first().toStdString()] = ++idx;
+            }
+            QColor fg = pntextCf.foreground().color();
+            if (!(fg.red() == 0 && fg.green() == 0 && fg.blue() == 0))
+                CollectColor(fg, res.colorList);
+            QBrush bgBrush = pntextCf.background();
+            if (bgBrush.style() != Qt::NoBrush)
+                CollectColor(bgBrush.color(), res.bgColorList);
+            QColor ulCol = ParseRgbString(pntextCf.property(UserPropUlColorIndex).toString());
+            if (ulCol.isValid())
+                CollectColor(ulCol, res.colorList);
         }
     }
 }
@@ -1001,13 +1064,17 @@ string ExportRtf(const QTextDocument& document) {
     // RTF formatting is stream-global — \par does not reset it.
     // GCC's IPA produces false-positive -Wmaybe-uninitialized for the nested
     // string member in carriedOverFormat — suppress around this declaration.
+#if defined(__GNUC__)
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wmaybe-uninitialized"
+#endif
     BlockExportContext exportCtx{
         out, document, defaultFont, res.fontMap, res.colorList, res.bgColorList, res.listMap,
         res.defaultFontIdx, defaultTabStopTwips, {}, QTextBlockFormat{}, false, 0, true
     };
+#if defined(__GNUC__)
 #pragma GCC diagnostic pop
+#endif
 
     QTextFrame* rootFrame = document.rootFrame();
     bool justFinishedTable = false;

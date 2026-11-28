@@ -274,6 +274,10 @@ struct RtfParagraph {
     int defaultFontIndex = 0;
     int defaultTabStopTwips = kDefaultTabStopTwips;
     std::string pntextRtf;
+    // Character format in effect when the \pntext group opens (carried over from
+    // before the group). Re-emitted before the group on export so the marker's
+    // effective format is preserved; the inline changes stay in pntextRtf.
+    RtfRunFormat pntextOpenFormat;
 
     bool operator==(const RtfParagraph& other) const = default;
 };

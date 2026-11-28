@@ -353,6 +353,11 @@ void RtfParser::ParseGroup() {
         }
 
         if (_input.ConsumeMatch("\\pntext")) {
+            // A fresh ParserScope is active, so the current format is the state
+            // carried into the group. Snapshot it for export (the marker's inline
+            // changes stay in the raw fragment; only this opening state is lost
+            // otherwise).
+            _currentParagraph.pntextOpenFormat = _scopes.format.get();
             // Capture raw RTF fragment for roundtrip preservation, then parse content normally
             _input.SkipDigits();
             _input.SkipWhitespace();

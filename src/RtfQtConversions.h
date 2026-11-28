@@ -27,6 +27,8 @@ constexpr int UserPropUlColorIndex = 1012;
 constexpr int UserPropSlMult = 1013;
 constexpr int UserPropBlockPntextFontFamily = 1014;
 constexpr int UserPropCellShading = 1015;
+// Full character format in effect when the \pntext group opens (QTextCharFormat).
+constexpr int UserPropBlockPntextCharFormat = 1019;
 constexpr const char* UserPropMetaDefaultLangId = "rtf_meta_defaultLangId";
 constexpr const char* UserPropMetaViewKind = "rtf_meta_viewKind";
 constexpr const char* UserPropMetaUcByteCount = "rtf_meta_ucByteCount";
