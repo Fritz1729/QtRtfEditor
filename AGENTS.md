@@ -53,7 +53,7 @@ Out-of-source into `build/`. Convenience wrapper: `./build.sh`. `-Wall` always e
 ## Commit messages
 
 - One-liner unless the change clearly needs explanation.
-- **AI-assisted commits** — add a footer: `Co-developed with: opencode (${MODEL})`
+- **AI-assisted commits** — add a footer naming the model that made the change: `Co-developed with: opencode (<model-id>)`, e.g. `Co-developed with: opencode (ripple-65b-preview)`. The harness exports no `MODEL` variable; take the model ID from the session context.
 
 ## Working Practices
 
