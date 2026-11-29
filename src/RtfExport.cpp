@@ -781,6 +781,34 @@ void CollectDocumentResources(const QTextDocument& document, const QFont& defaul
     string defFamily = defaultFont.family().toStdString();
     res.fontMap[defFamily] = idx;
     res.defaultFontIdx = idx;
+
+    struct ResourceCollector {
+        DocumentResources& res;
+        int& idx;
+
+        void AddFont(const QString& family) {
+            if (family.isEmpty()) return;
+            const string key = family.toStdString();
+            if (res.fontMap.find(key) == res.fontMap.end())
+                res.fontMap[key] = ++idx;
+        }
+
+        // Collects the font family and colors a character format contributes.
+        void CollectFormatResources(const QTextCharFormat& cf) {
+            const QStringList fFams = cf.fontFamilies().toStringList();
+            if (!fFams.isEmpty()) AddFont(fFams.first());
+            const QColor fg = cf.foreground().color();
+            if (!(fg.red() == 0 && fg.green() == 0 && fg.blue() == 0))
+                CollectColor(fg, res.colorList);
+            const QBrush bgBrush = cf.background();
+            if (bgBrush.style() != Qt::NoBrush)
+                CollectColor(bgBrush.color(), res.bgColorList);
+            const QColor ulCol = ParseRgbString(cf.property(UserPropUlColorIndex).toString());
+            if (ulCol.isValid())
+                CollectColor(ulCol, res.colorList);
+        }
+    } collector{res, idx};
+
     for (QTextBlock block = document.begin(); block.isValid(); block = block.next()) {
         // Collect lists
         if (block.textList()) {
@@ -795,47 +823,16 @@ void CollectDocumentResources(const QTextDocument& document, const QFont& defaul
         while (it != block.end()) {
             QTextFragment frag = it.fragment();
             if (!frag.isValid()) { it++; continue; }
-            QStringList fFams = frag.charFormat().fontFamilies().toStringList();
-            QString fam = fFams.isEmpty() ? QString() : fFams.first();
-            if (!fam.isEmpty() && res.fontMap.find(fam.toStdString()) == res.fontMap.end()) {
-                res.fontMap[fam.toStdString()] = ++idx;
-            }
-            QColor fg = frag.charFormat().foreground().color();
-            if (!(fg.red() == 0 && fg.green() == 0 && fg.blue() == 0))
-                CollectColor(fg, res.colorList);
-            QBrush bgBrush = frag.charFormat().background();
-            if (bgBrush.style() != Qt::NoBrush)
-                CollectColor(bgBrush.color(), res.bgColorList);
-            QColor ulCol = ParseRgbString(frag.charFormat().property(UserPropUlColorIndex).toString());
-            if (ulCol.isValid())
-                CollectColor(ulCol, res.colorList);
+            collector.CollectFormatResources(frag.charFormat());
             it++;
         }
 
         // Collect fonts/colors from pntext content (not in document fragments):
         // the marker's own font, plus the opening format's font and colors.
-        QString pntextFam = block.blockFormat().property(UserPropBlockPntextFontFamily).toString();
-        if (!pntextFam.isEmpty() && res.fontMap.find(pntextFam.toStdString()) == res.fontMap.end()) {
-            res.fontMap[pntextFam.toStdString()] = ++idx;
-        }
+        collector.AddFont(block.blockFormat().property(UserPropBlockPntextFontFamily).toString());
         QVariant pntextCfVar = block.blockFormat().property(UserPropBlockPntextCharFormat);
-        if (pntextCfVar.isValid() && pntextCfVar.canConvert<QTextCharFormat>()) {
-            QTextCharFormat pntextCf = pntextCfVar.value<QTextCharFormat>();
-            QStringList cfFams = pntextCf.fontFamilies().toStringList();
-            if (!cfFams.isEmpty() &&
-                res.fontMap.find(cfFams.first().toStdString()) == res.fontMap.end()) {
-                res.fontMap[cfFams.first().toStdString()] = ++idx;
-            }
-            QColor fg = pntextCf.foreground().color();
-            if (!(fg.red() == 0 && fg.green() == 0 && fg.blue() == 0))
-                CollectColor(fg, res.colorList);
-            QBrush bgBrush = pntextCf.background();
-            if (bgBrush.style() != Qt::NoBrush)
-                CollectColor(bgBrush.color(), res.bgColorList);
-            QColor ulCol = ParseRgbString(pntextCf.property(UserPropUlColorIndex).toString());
-            if (ulCol.isValid())
-                CollectColor(ulCol, res.colorList);
-        }
+        if (pntextCfVar.isValid() && pntextCfVar.canConvert<QTextCharFormat>())
+            collector.CollectFormatResources(pntextCfVar.value<QTextCharFormat>());
     }
 }
 
