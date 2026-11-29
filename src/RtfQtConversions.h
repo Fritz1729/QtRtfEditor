@@ -7,6 +7,7 @@
 #include <QFont>
 #include <QStringList>
 #include <QTextCharFormat>
+#include <QTextFrameFormat>
 #include <QTextListFormat>
 
 #include "RtfTypes.h"
@@ -108,6 +109,55 @@ inline RtfListStyle RtfListStyleFor(QTextListFormat::Style v) {
         case QTextListFormat::ListStyleUndefined:
         default:                                  return RtfListStyle::None;
     }
+}
+
+// RtfLevelNfc <-> RtfListStyle (RTF \levelnfcN values)
+inline RtfListStyle RtfListStyleFor(RtfLevelNfc nfc) {
+    switch (nfc) {
+        case RtfLevelNfc::Arabic:            return RtfListStyle::Number;
+        case RtfLevelNfc::UpperRoman:        return RtfListStyle::Roman;
+        case RtfLevelNfc::LowerRoman:        return RtfListStyle::Roman;
+        case RtfLevelNfc::UpperAlpha:        return RtfListStyle::Letter;
+        case RtfLevelNfc::LowerAlpha:        return RtfListStyle::Letter;
+        case RtfLevelNfc::Ordinal:           return RtfListStyle::Number;
+        case RtfLevelNfc::CardinalText:      return RtfListStyle::Number;
+        case RtfLevelNfc::OrdinalText:       return RtfListStyle::Number;
+        case RtfLevelNfc::ArabicLeadingZero: return RtfListStyle::Number;
+        case RtfLevelNfc::Bullet:            return RtfListStyle::Disc;
+        case RtfLevelNfc::NoNumber:          return RtfListStyle::None;
+    }
+    return RtfListStyle::Number;
+}
+
+inline RtfLevelNfc RtfLevelNfcFor(RtfListStyle style) {
+    switch (style) {
+        case RtfListStyle::Number: return RtfLevelNfc::Arabic;
+        case RtfListStyle::Roman:  return RtfLevelNfc::LowerRoman;
+        case RtfListStyle::Letter: return RtfLevelNfc::LowerAlpha;
+        case RtfListStyle::Disc:   [[fallthrough]];
+        case RtfListStyle::Circle: [[fallthrough]];
+        case RtfListStyle::Square: [[fallthrough]];
+        case RtfListStyle::Box:    [[fallthrough]];
+        case RtfListStyle::Check:  [[fallthrough]];
+        case RtfListStyle::None:   [[fallthrough]];
+        default:                   return RtfLevelNfc::Bullet;
+    }
+}
+
+// Rte::BorderStyle <-> QTextFrameFormat::BorderStyle
+inline QTextFrameFormat::BorderStyle QtBorderStyleFor(BorderStyle v) {
+    switch (v) {
+        case BorderStyle::Solid:  return QTextFrameFormat::BorderStyle_Solid;
+        case BorderStyle::Dashed: return QTextFrameFormat::BorderStyle_Dashed;
+        case BorderStyle::None:
+        default:                  return QTextFrameFormat::BorderStyle_None;
+    }
+}
+
+inline BorderStyle RtfBorderStyleFor(QTextFrameFormat::BorderStyle v) {
+    if (v == QTextFrameFormat::BorderStyle_Solid) return BorderStyle::Solid;
+    if (v == QTextFrameFormat::BorderStyle_Dashed) return BorderStyle::Dashed;
+    return BorderStyle::None;
 }
 
 } // namespace Rte

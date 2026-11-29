@@ -36,21 +36,6 @@ namespace Rte {
 
 namespace {
 
-RtfLevelNfc ListStyleToLevelNfc(RtfListStyle style) {
-    switch (style) {
-        case RtfListStyle::Number: return RtfLevelNfc::Arabic;
-        case RtfListStyle::Roman:  return RtfLevelNfc::LowerRoman;
-        case RtfListStyle::Letter: return RtfLevelNfc::LowerAlpha;
-        case RtfListStyle::Disc:     [[fallthrough]];
-        case RtfListStyle::Circle:   [[fallthrough]];
-        case RtfListStyle::Square:   [[fallthrough]];
-        case RtfListStyle::Box:      [[fallthrough]];
-        case RtfListStyle::Check:    [[fallthrough]];
-        case RtfListStyle::None:     [[fallthrough]];
-        default:                     return RtfLevelNfc::Bullet;
-    }
-}
-
 using DoubleGetter = double (QTextTableCellFormat::*)() const;
 using BorderStyleGetter = QTextFrameFormat::BorderStyle (QTextTableCellFormat::*)() const;
 using BorderBrushGetter = QBrush (QTextTableCellFormat::*)() const;
@@ -208,11 +193,8 @@ string EmitImageAsPict(const QTextDocument& doc, const QString& name,
         fmt = fmtVariant.toString();
     }
 
-    // Map format string to blip tag
-    QString blipTag;
-    if (fmt == "jpg") blipTag = "jpegblip";
-    else if (fmt == "bmp") blipTag = "dibitmap";
-    else blipTag = "pngblip";
+    const RtfImageFormat imageFormat = ImageFormatFromString(fmt.toStdString());
+    const QString blipTag = ImageFormatBlipTag(imageFormat);
 
     // Path 1: Check if we have a stored hex string (byte-identical roundtrip)
     QString propName = QString("rtfPictHex://img%1").arg(counter);
@@ -234,9 +216,9 @@ string EmitImageAsPict(const QTextDocument& doc, const QString& name,
 
     QByteArray encodedData;
     QString encFormat = "PNG";
-    if (fmt == "jpg") {
+    if (imageFormat == RtfImageFormat::Jpeg) {
         encFormat = "JPEG";
-    } else if (fmt == "bmp") {
+    } else if (imageFormat == RtfImageFormat::Bmp) {
         encFormat = "BMP";
     }
     QBuffer buffer(&encodedData);
@@ -362,20 +344,9 @@ CellBorderInfo ReadCellBorder(const QTextTableCellFormat& cf, const vector<QColo
 
 void EmitBorderSpec(ostringstream& out, double width, QTextFrameFormat::BorderStyle style, int colorIdx) {
     int halfPts = PointsToHalfPoints(width);
-    switch (style) {
-        case QTextFrameFormat::BorderStyle_Solid:  out << "\\brdrs"; break;
-        case QTextFrameFormat::BorderStyle_Dashed:  out << "\\brdrd"; break;
-        case QTextFrameFormat::BorderStyle_None:
-        case QTextFrameFormat::BorderStyle_Dotted:
-        case QTextFrameFormat::BorderStyle_Double:
-        case QTextFrameFormat::BorderStyle_DotDash:
-        case QTextFrameFormat::BorderStyle_DotDotDash:
-        case QTextFrameFormat::BorderStyle_Groove:
-        case QTextFrameFormat::BorderStyle_Ridge:
-        case QTextFrameFormat::BorderStyle_Inset:
-        case QTextFrameFormat::BorderStyle_Outset:
-        default: return;
-    }
+    const BorderStyle rtfStyle = RtfBorderStyleFor(style);
+    if (rtfStyle == BorderStyle::None) return;
+    out << (rtfStyle == BorderStyle::Solid ? "\\brdrs" : "\\brdrd");
     out << "\\brdrw" << halfPts;
     if (colorIdx > 0) out << "\\brdrcf" << colorIdx;
 }
@@ -983,7 +954,7 @@ string ExportRtf(const QTextDocument& document) {
         for (const auto& [list, id] : res.listMap) {
             out << "\\list\\listid" << id
                 << "\\listsimple1\\listlevel{\\levelnfc"
-                << static_cast<int>(ListStyleToLevelNfc(res.listStyleMap[list])) << "}";
+                << static_cast<int>(RtfLevelNfcFor(res.listStyleMap[list])) << "}";
         }
         out << "}";
     }

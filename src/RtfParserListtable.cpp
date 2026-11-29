@@ -1,25 +1,9 @@
 #include "RtfParserContext.h"
+#include "RtfQtConversions.h"
 
 namespace Rte {
 
 namespace {
-
-RtfListStyle RtfLevelNfcToListStyle(int nfc) {
-    switch (static_cast<RtfLevelNfc>(nfc)) {
-        case RtfLevelNfc::Arabic:            return RtfListStyle::Number;
-        case RtfLevelNfc::UpperRoman:        return RtfListStyle::Roman;
-        case RtfLevelNfc::LowerRoman:        return RtfListStyle::Roman;
-        case RtfLevelNfc::UpperAlpha:        return RtfListStyle::Letter;
-        case RtfLevelNfc::LowerAlpha:        return RtfListStyle::Letter;
-        case RtfLevelNfc::Ordinal:           return RtfListStyle::Number;
-        case RtfLevelNfc::CardinalText:      return RtfListStyle::Number;
-        case RtfLevelNfc::OrdinalText:       return RtfListStyle::Number;
-        case RtfLevelNfc::ArabicLeadingZero: return RtfListStyle::Number;
-        case RtfLevelNfc::Bullet:            return RtfListStyle::Disc;
-        case RtfLevelNfc::NoNumber:          return RtfListStyle::None;
-    }
-    return RtfListStyle::Number;
-}
 
 void ParseListtableControl(InputReader& input,
                            int& listId, RtfListStyle& listStyle,
@@ -51,7 +35,7 @@ void ParseListtableControl(InputReader& input,
                     auto [innerWord, innerArg] = input.ReadControlWord();
                     if (innerWord == "levelnfc" && innerArg >= 0) {
                         if (listId > 0) {
-                            listStyle = RtfLevelNfcToListStyle(innerArg);
+                            listStyle = RtfListStyleFor(static_cast<RtfLevelNfc>(innerArg));
                             listIdToStyle[listId] = listStyle;
                         }
                     }

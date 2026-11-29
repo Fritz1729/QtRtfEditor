@@ -4,7 +4,7 @@ namespace Rte {
 
 namespace {
 
-void ParsePictControl(InputReader& input, RtfImage& img, std::string& fmtStr) {
+void ParsePictControl(InputReader& input, RtfImage& img) {
     input.SkipAs('\\');
 
     if (input.IsEof()) return;
@@ -16,10 +16,12 @@ void ParsePictControl(InputReader& input, RtfImage& img, std::string& fmtStr) {
         if (word.empty()) return;
 
         // Known pict control words
-        if (word == "jpegblip") { fmtStr = "jpg"; }
-        else if (word == "pngblip") { fmtStr = "png"; }
-        else if (word == "dibitmap") { fmtStr = "bmp"; }
-        else if (word == "picw" && hasArg) { img.picw = arg; }
+        const RtfImageFormat fmt = ImageFormatFromBlipTag(word);
+        if (fmt != RtfImageFormat::Unknown) {
+            img.format = fmt;
+            return;
+        }
+        if (word == "picw" && hasArg) { img.picw = arg; }
         else if (word == "pich" && hasArg) { img.pich = arg; }
         else if (word == "picwgoal" && hasArg) { img.picwgoal = arg; }
         else if (word == "pichgoal" && hasArg) { img.pichgoal = arg; }
@@ -55,12 +57,11 @@ void ParsePict(InputReader& input, RtfDocument& doc, RtfParagraph& currentParagr
     // {\pict\pngblip\picw500\pich500\picscalex500\picwgoal250 <hex-data>}
     // Collect hex-encoded image data between control words
     RtfImage img;
-    std::string fmtStr;
 
     while (!input.IsEof() && !input.PeekIs('}')) {
         input.CheckIteration();
         if (input.PeekIs('\\')) {
-            ParsePictControl(input, img, fmtStr);
+            ParsePictControl(input, img);
             // Skip whitespace after control words
             while (!input.IsEof() && !input.PeekIs('}') && IsWhitespace(input.Peek())) {
                 input.Advance();
@@ -77,9 +78,8 @@ void ParsePict(InputReader& input, RtfDocument& doc, RtfParagraph& currentParagr
     }
 
     input.SkipAs('}');
-    if (!fmtStr.empty() && !img.rtfPictHex.empty()) {
+    if (img.format != RtfImageFormat::Unknown && !img.rtfPictHex.empty()) {
         img.data = HexToBytes(img.rtfPictHex);
-        img.format = ImageFormatFromString(fmtStr);
         FlushCurrentParagraph(doc, currentParagraph, scopes, list);
         doc.elements.push_back(std::move(img));
     }

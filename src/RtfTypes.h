@@ -136,6 +136,24 @@ inline const char* ImageFormatExtension(RtfImageFormat fmt) {
     }
 }
 
+// RtfImageFormat <-> RTF blip tag ("jpegblip"/"pngblip"/"dibitmap")
+inline RtfImageFormat ImageFormatFromBlipTag(const std::string& tag) {
+    if (tag == "jpegblip") return RtfImageFormat::Jpeg;
+    if (tag == "pngblip") return RtfImageFormat::Png;
+    if (tag == "dibitmap") return RtfImageFormat::Bmp;
+    return RtfImageFormat::Unknown;
+}
+
+inline const char* ImageFormatBlipTag(RtfImageFormat fmt) {
+    switch (fmt) {
+        case RtfImageFormat::Jpeg: return "jpegblip";
+        case RtfImageFormat::Png:  return "pngblip";
+        case RtfImageFormat::Bmp:  return "dibitmap";
+        case RtfImageFormat::Unknown:
+        default:                   return "pngblip";
+    }
+}
+
 struct RtfImage {
     std::vector<uint8_t> data;
     RtfImageFormat format = RtfImageFormat::Unknown;

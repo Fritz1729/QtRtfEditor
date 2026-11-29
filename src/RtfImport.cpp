@@ -315,14 +315,8 @@ constexpr std::array<BorderBrushSetter, 4> kBorderBrushSetters = {{
 
 void ApplyBorderToCellFormat(QTextTableCellFormat& cellFmt, TableSide side,
                                       int width, BorderStyle style, int colorIdx, const RtfDocument& doc) {
-    if (width <= 0) return;
-    QTextFrameFormat::BorderStyle qtStyle = QTextFrameFormat::BorderStyle_None;
-    switch (style) {
-        case BorderStyle::Dashed: qtStyle = QTextFrameFormat::BorderStyle_Dashed; break;
-        case BorderStyle::Solid:  qtStyle = QTextFrameFormat::BorderStyle_Solid; break;
-        case BorderStyle::None:
-        default: return;
-    }
+    if (width <= 0 || style == BorderStyle::None) return;
+    const QTextFrameFormat::BorderStyle qtStyle = QtBorderStyleFor(style);
     double borderPt = HalfPointsToPoints(width);
     QColor color = ResolveColor(colorIdx, doc, 1);
     (cellFmt.*(kBorderSetters.at(side)))(borderPt);
