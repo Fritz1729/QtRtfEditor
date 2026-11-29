@@ -254,6 +254,70 @@ struct RtfRunFormat {
     bool operator==(const RtfRunFormat& other) const = default;
 };
 
+// Describes a boolean RtfRunFormat field toggled by an RTF control word.
+// The array order matches RtfControl::CharProp.
+struct RunFormatBoolField {
+    bool RtfRunFormat::* member;
+    const char* onTag;
+    const char* offTag;
+};
+
+inline constexpr std::array<RunFormatBoolField, 7> kRunFormatBoolFields = {{
+    {&RtfRunFormat::bold,          "\\b",       "\\b0"},
+    {&RtfRunFormat::italic,        "\\i",       "\\i0"},
+    {&RtfRunFormat::subscript,     "\\sub",     "\\sub0"},
+    {&RtfRunFormat::superscript,   "\\super",   "\\super0"},
+    {&RtfRunFormat::strikeOut,     "\\strike",  "\\strike0"},
+    {&RtfRunFormat::kerning,       "\\kerning", "\\kerning0"},
+    {&RtfRunFormat::protected_,    "\\protect", "\\protect0"},
+}};
+
+// Describes an integer RtfRunFormat field set by an RTF control word. The
+// array order matches RtfControl::CharSetProp. ListId is not a run format
+// member and is handled through the list state (nullptr member).
+struct RunFormatIntField {
+    int RtfRunFormat::* member;
+    const char* onTag;
+    const char* offTag;  // nullptr when the field has no off emission
+};
+
+inline constexpr std::array<RunFormatIntField, 11> kRunFormatIntFields = {{
+    {&RtfRunFormat::fontIndex,      "\\f",        nullptr},
+    {&RtfRunFormat::fontSize,       "\\fs",       nullptr},
+    {&RtfRunFormat::colorIndex,     "\\cf",       "\\cf0"},
+    {&RtfRunFormat::bgColorIndex,   "\\cb",       "\\cb0"},
+    {&RtfRunFormat::upOffset,       "\\up",       "\\up0"},
+    {&RtfRunFormat::dnOffset,       "\\dn",       "\\dn0"},
+    {&RtfRunFormat::expnd,          "\\expnd",    nullptr},
+    {nullptr,                       nullptr,     nullptr},
+    {&RtfRunFormat::ulColorIndex,   "\\ulc",      "\\ulc0"},
+    {&RtfRunFormat::highlightIndex, "\\highlight", nullptr},
+    {&RtfRunFormat::langId,         "\\lang",     nullptr},
+}};
+
+// Describes a ParagraphFormat field set by an RTF control word. The array
+// order matches RtfControl::ParaProp. TabStop and ListLevel are handled
+// imperatively (they append to tab stops / update list state).
+enum class ParaFieldKind { Member, TabStop, ListLevel };
+
+struct ParagraphFormatField {
+    int ParagraphFormat::* member = nullptr;
+    ParaFieldKind kind = ParaFieldKind::Member;
+    bool nonNegativeOnly = false;
+};
+
+inline constexpr std::array<ParagraphFormatField, 9> kParagraphFormatFields = {{
+    {&ParagraphFormat::leftIndent,      ParaFieldKind::Member,   false},
+    {&ParagraphFormat::firstLineIndent, ParaFieldKind::Member,   false},
+    {&ParagraphFormat::rightIndent,     ParaFieldKind::Member,   false},
+    {&ParagraphFormat::spaceBefore,     ParaFieldKind::Member,   false},
+    {&ParagraphFormat::spaceAfter,      ParaFieldKind::Member,   false},
+    {&ParagraphFormat::lineHeight,      ParaFieldKind::Member,   false},
+    {&ParagraphFormat::slMult,          ParaFieldKind::Member,   true},
+    {nullptr,                           ParaFieldKind::TabStop,  true},
+    {nullptr,                           ParaFieldKind::ListLevel, true},
+}};
+
 struct RtfRun {
     std::string text;
     RtfRunFormat format;

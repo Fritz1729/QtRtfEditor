@@ -14,10 +14,17 @@
 #include <cstring>
 #include <stdexcept>
 #include <string_view>
+#include <cstddef>
+#include <utility>
 
 using namespace std;
 
 namespace Rte {
+
+// Keep the format field tables in sync with the control word enums.
+static_assert(kRunFormatBoolFields.size() == static_cast<std::size_t>(RtfControl::CharProp::COUNT));
+static_assert(kRunFormatIntFields.size() == static_cast<std::size_t>(RtfControl::CharSetProp::COUNT));
+static_assert(kParagraphFormatFields.size() == static_cast<std::size_t>(RtfControl::ParaProp::COUNT));
 
 RtfDocument RtfParser::Parse(const string& rtf, int codePage) {
     _doc = RtfDocument{};
@@ -51,142 +58,76 @@ void RtfParser::Dispatch(const RtfControl& ctrl, int arg) {
         FinalizeRun();
         // arg < 0 = no argument provided → treat as on
         bool on = (arg >= 0) ? (arg != 0) : true;
-        const RtfControl::CharProp prop = ctrl.value.charProp;
-        switch (prop) {
-        case RtfControl::CharProp::Bold:
-            _scopes.format.get().bold = on;
-            break;
-        case RtfControl::CharProp::Italic:
-            _scopes.format.get().italic = on;
-            break;
-        case RtfControl::CharProp::Subscript:
-            _scopes.format.get().subscript = on;
-            break;
-        case RtfControl::CharProp::Superscript:
-            _scopes.format.get().superscript = on;
-            if (on) _scopes.format.get().subscript = false;
-            break;
-        case RtfControl::CharProp::Strike:
-            _scopes.format.get().strikeOut = on;
-            break;
-        case RtfControl::CharProp::Kerning:
-            _scopes.format.get().kerning = on;
-            break;
-        case RtfControl::CharProp::Protect:
-            _scopes.format.get().protected_ = on;
-            break;
-        default:
-            break;
-        }
+        const auto idx = static_cast<std::size_t>(std::to_underlying(ctrl.value.charProp));
+        if (idx < kRunFormatBoolFields.size())
+            _scopes.format.*kRunFormatBoolFields[idx].member = on;
+        // Enabling superscript disables subscript.
+        if (ctrl.value.charProp == RtfControl::CharProp::Superscript && on)
+            _scopes.format.subscript = false;
         break;
     }
     case RtfControl::Action::SetCharProp: {
         FinalizeRun();
-        const RtfControl::CharSetProp prop = ctrl.value.charSetProp;
         if (arg < 0) break;
-        switch (prop) {
-        case RtfControl::CharSetProp::FontIndex:
-            _scopes.format.get().fontIndex = arg;
-            break;
-        case RtfControl::CharSetProp::FontSize:
-            _scopes.format.get().fontSize = arg;
-            break;
-        case RtfControl::CharSetProp::ColorIndex:
-            _scopes.format.get().colorIndex = arg;
-            break;
-        case RtfControl::CharSetProp::BgColorIndex:
-            _scopes.format.get().bgColorIndex = arg;
-            break;
-        case RtfControl::CharSetProp::UpOffset:
-            _scopes.format.get().upOffset = arg;
-            break;
-        case RtfControl::CharSetProp::DnOffset:
-            _scopes.format.get().dnOffset = arg;
-            break;
-        case RtfControl::CharSetProp::Expnd:
-            _scopes.format.get().expnd = arg;
-            break;
-        case RtfControl::CharSetProp::ListId:
+        const auto idx = static_cast<std::size_t>(std::to_underlying(ctrl.value.charSetProp));
+        if (idx >= kRunFormatIntFields.size()) break;
+        const RunFormatIntField& field = kRunFormatIntFields[idx];
+        if (field.member) {
+            _scopes.format.*field.member = arg;
+        } else if (strcmp(ctrl.keyword, "listid") == 0) {
             _list.listId = arg;
-            {
-                auto it = _list.listIdToStyle.find(arg);
-                _list.listStyle = (it != _list.listIdToStyle.end()) ? it->second : RtfListStyle::Number;
-            }
-            break;
-        case RtfControl::CharSetProp::UlColorIndex:
-            _scopes.format.get().ulColorIndex = arg;
-            break;
-        case RtfControl::CharSetProp::HighlightIndex:
-            _scopes.format.get().highlightIndex = arg;
-            break;
-        case RtfControl::CharSetProp::LangId:
-            _scopes.format.get().langId = arg;
-            break;
+            auto it = _list.listIdToStyle.find(arg);
+            _list.listStyle = (it != _list.listIdToStyle.end()) ? it->second : RtfListStyle::Number;
         }
         break;
     }
     case RtfControl::Action::SetParaProp: {
-        const RtfControl::ParaProp prop = ctrl.value.paraProp;
-        switch (prop) {
-        case RtfControl::ParaProp::LeftIndent:
-            _scopes.para.get().leftIndent = arg;
+        const auto idx = static_cast<std::size_t>(std::to_underlying(ctrl.value.paraProp));
+        if (idx >= kParagraphFormatFields.size()) break;
+        const ParagraphFormatField& field = kParagraphFormatFields[idx];
+        switch (field.kind) {
+        case ParaFieldKind::Member:
+            if (!field.nonNegativeOnly || arg >= 0)
+                _scopes.para.*field.member = arg;
             break;
-        case RtfControl::ParaProp::FirstLineIndent:
-            _scopes.para.get().firstLineIndent = arg;
-            break;
-        case RtfControl::ParaProp::RightIndent:
-            _scopes.para.get().rightIndent = arg;
-            break;
-        case RtfControl::ParaProp::SpaceBefore:
-            _scopes.para.get().spaceBefore = arg;
-            break;
-        case RtfControl::ParaProp::SpaceAfter:
-            _scopes.para.get().spaceAfter = arg;
-            break;
-        case RtfControl::ParaProp::LineHeight:
-            _scopes.para.get().lineHeight = arg;
-            break;
-        case RtfControl::ParaProp::SlMult:
-            if (arg >= 0) _scopes.para.get().slMult = arg;
-            break;
-        case RtfControl::ParaProp::TabStop:
+        case ParaFieldKind::TabStop:
             if (arg >= 0) {
-                _scopes.para.get().tabStops.push_back({arg, _scopes.tabAlign.get()});
-                _scopes.tabAlign.get() = Qt::AlignLeft;
+                _scopes.para.tabStops.push_back({arg, _scopes.tabAlign});
+                _scopes.tabAlign = Qt::AlignLeft;
             }
             break;
-        case RtfControl::ParaProp::ListLevel:
+        case ParaFieldKind::ListLevel:
             if (arg >= 0) _list.listLevel = arg;
             break;
         }
         break;
     }
     case RtfControl::Action::SetAlignment: {
-        _scopes.para.get().alignment = static_cast<Qt::Alignment>(ctrl.value.raw);
+        _scopes.para.alignment = static_cast<Qt::Alignment>(ctrl.value.raw);
         break;
     }
     case RtfControl::Action::SetTabAlign: {
-        _scopes.tabAlign.get() = static_cast<Qt::Alignment>(ctrl.value.raw);
+        _scopes.tabAlign = static_cast<Qt::Alignment>(ctrl.value.raw);
         break;
     }
     case RtfControl::Action::SetUlStyle: {
         FinalizeRun();
         const RtfUnderlineStyle style = static_cast<RtfUnderlineStyle>(ctrl.value.raw);
         if (style == RtfUnderlineStyle::NoUnderline) {
-            _scopes.format.get().underlineStyle = RtfUnderlineStyle::NoUnderline;
-            _scopes.format.get().underline = false;
+            _scopes.format.underlineStyle = RtfUnderlineStyle::NoUnderline;
+            _scopes.format.underline = false;
         } else if (style == RtfUnderlineStyle::Single && arg == 0) {
-            _scopes.format.get().underlineStyle = RtfUnderlineStyle::NoUnderline;
-            _scopes.format.get().underline = false;
+            _scopes.format.underlineStyle = RtfUnderlineStyle::NoUnderline;
+            _scopes.format.underline = false;
         } else {
-            _scopes.format.get().underlineStyle = style;
-            _scopes.format.get().underline = (style != RtfUnderlineStyle::NoUnderline);
+            _scopes.format.underlineStyle = style;
+            _scopes.format.underline = (style != RtfUnderlineStyle::NoUnderline);
         }
         break;
     }
     case RtfControl::Action::SetCapitalization: {
         FinalizeRun();
-        _scopes.format.get().capitalization = static_cast<QFont::Capitalization>(ctrl.value.raw);
+        _scopes.format.capitalization = static_cast<QFont::Capitalization>(ctrl.value.raw);
         break;
     }
     case RtfControl::Action::EmitParagraph:
@@ -201,18 +142,18 @@ void RtfParser::Dispatch(const RtfControl& ctrl, int arg) {
         break;
     case RtfControl::Action::HeaderMetadata:
         if (strcmp(ctrl.keyword, "pard") == 0) {
-            _scopes.para.get() = ParagraphFormat{};
+            _scopes.para = ParagraphFormat{};
             ResetListAndTabState(_scopes, _list);
             return;
         }
         if (strcmp(ctrl.keyword, "plain") == 0) {
             FinalizeRun();
-            _scopes.format.get() = RtfRunFormat{};
+            _scopes.format = RtfRunFormat{};
             return;
         }
         if (strcmp(ctrl.keyword, "uc") == 0) {
-            _scopes.uc.get() = (arg >= 0) ? arg : 1;
-            _doc.ucByteCount = _scopes.uc.get();
+            _scopes.uc = (arg >= 0) ? arg : 1;
+            _doc.ucByteCount = _scopes.uc;
             return;
         }
         if (strcmp(ctrl.keyword, "deflang") == 0) {
@@ -250,9 +191,9 @@ void RtfParser::Dispatch(const RtfControl& ctrl, int arg) {
         return;
     case RtfControl::Action::GroupPersistent:
         if (strcmp(ctrl.keyword, "deff") == 0) {
-            if (arg >= 0) _scopes.deff.get() = arg;
+            if (arg >= 0) _scopes.deff = arg;
         } else if (strcmp(ctrl.keyword, "deftab") == 0) {
-            if (arg >= 0) _scopes.deftab.get() = arg;
+            if (arg >= 0) _scopes.deftab = arg;
         }
         break;
     case RtfControl::Action::FieldControl:
@@ -275,7 +216,7 @@ void RtfParser::HandleParagraph() {
     // \par resets tab stops and list state (paragraph-local) but preserves
     // alignment, indents, and spacing (which persist across paragraphs).
     _currentParagraph = {};
-    _scopes.para.get().tabStops.clear();
+    _scopes.para.tabStops.clear();
     ResetListAndTabState(_scopes, _list);
 }
 
@@ -357,15 +298,15 @@ void RtfParser::ParseGroup() {
             // carried into the group. Snapshot it for export (the marker's inline
             // changes stay in the raw fragment; only this opening state is lost
             // otherwise).
-            _currentParagraph.pntextOpenFormat = _scopes.format.get();
+            _currentParagraph.pntextOpenFormat = _scopes.format;
             // Capture raw RTF fragment for roundtrip preservation, then parse content normally
             _input.SkipDigits();
             _input.SkipWhitespace();
             size_t fragStart = _input.Pos();
-            _scopes.format.get().inPntext = true;
+            _scopes.format.inPntext = true;
             Parse();
             FinalizeRun();
-            _scopes.format.get().inPntext = false;
+            _scopes.format.inPntext = false;
             string frag = _input.Substring(fragStart, _input.Pos());
             _currentParagraph.pntextRtf = frag;
             _input.SkipAs('}');
@@ -395,8 +336,8 @@ void RtfParser::RestoreState() {
     FinalizeRun();
     // Save document-level group-persistent values when exiting outermost group
     if (_groupDepth == 1) {
-        _doc.defaultFontIndex = _scopes.deff.get();
-        _doc.defaultTabStopTwips = _scopes.deftab.get();
+        _doc.defaultFontIndex = _scopes.deff;
+        _doc.defaultTabStopTwips = _scopes.deftab;
     }
     _scopes.leaveScope();
     if (_groupDepth > 0) _groupDepth--;
@@ -456,7 +397,7 @@ void RtfParser::ParseControl() {
         }
         int fcharset = 0;
         string fontFamily;
-        int fi = _scopes.format.get().fontIndex;
+        int fi = _scopes.format.fontIndex;
         if (fi >= 0 && fi < ssize(_doc.fonts)) {
             fcharset = _doc.fonts[static_cast<size_t>(fi)].fcharset;
             fontFamily = _doc.fonts[static_cast<size_t>(fi)].family;
@@ -512,7 +453,7 @@ void RtfParser::ParseUnicodeEscape() {
 
     // Skip \ucN fallback bytes (alternate ANSI encoding after \uXXXX)
     // RTF spec: \ucN sets how many bytes follow \uNNNN for backward compat
-    for (int i = 0; i < _scopes.uc.get() && !_input.IsEof(); ++i) {
+    for (int i = 0; i < _scopes.uc && !_input.IsEof(); ++i) {
         _input.Advance();
     }
 }
@@ -554,13 +495,13 @@ void RtfParser::ParseField() {
 
     _input.SkipAs('}');
     string savedText = _literalText;
-    bool savedIsAnchor = _scopes.format.get().isAnchor;
-    string savedHref = _scopes.format.get().anchorHref;
+    bool savedIsAnchor = _scopes.format.isAnchor;
+    string savedHref = _scopes.format.anchorHref;
     _literalText.clear();
 
     // Finalize accumulated text with anchor format
     if (!savedText.empty()) {
-        RtfRunFormat runFmt = _scopes.format.get();
+        RtfRunFormat runFmt = _scopes.format;
         if (savedIsAnchor) {
             runFmt.isAnchor = true;
             runFmt.anchorHref = savedHref;
@@ -643,8 +584,8 @@ void RtfParser::ParseFldRslt() {
     // {\*\fldrslt display text}
     // Parse content as normal text, but apply anchor format to all runs
     if (!_fieldAnchorHref.empty()) {
-        _scopes.format.get().isAnchor = true;
-        _scopes.format.get().anchorHref = _fieldAnchorHref;
+        _scopes.format.isAnchor = true;
+        _scopes.format.anchorHref = _fieldAnchorHref;
     }
 
     // Parse content normally
@@ -706,7 +647,7 @@ void RtfParser::AppendRun(std::string text, const RtfRunFormat& format) {
 
 void RtfParser::FinalizeRun() {
     if (_literalText.empty()) return;
-    AppendRun(std::move(_literalText), _scopes.format.get());
+    AppendRun(std::move(_literalText), _scopes.format);
 }
 
 void RtfParser::AppendUtf8(uint32_t cp) {

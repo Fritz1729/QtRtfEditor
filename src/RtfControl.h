@@ -36,14 +36,17 @@ struct RtfControl {
     enum class CharProp : uint8_t {
         Bold, Italic, Subscript, Superscript, Strike, Kerning,
         Protect,
+        COUNT,
     };
     enum class ParaProp : uint8_t {
         LeftIndent, FirstLineIndent, RightIndent, SpaceBefore, SpaceAfter,
         LineHeight, SlMult, TabStop, ListLevel,
+        COUNT,
     };
     enum class CharSetProp : uint8_t {
         FontIndex, FontSize, ColorIndex, BgColorIndex, UpOffset,
         DnOffset, Expnd, ListId, UlColorIndex, HighlightIndex, LangId,
+        COUNT,
     };
     enum class TableCtrlWord : uint8_t {
         Trowd, Cellx, Cell, Row, Intbl,

@@ -2,7 +2,6 @@
 
 #include "RtfInputReader.h"
 #include "RtfTypes.h"
-#include "ScopeStack.h"
 
 #include <QtGlobal>
 #include <map>
@@ -12,36 +11,35 @@
 
 namespace Rte {
 
+// The group-persistent formatting values. A plain aggregate so that a scope
+// snapshot is just a copy of this type.
+struct FormatScopesState {
+    RtfRunFormat format{};
+    ParagraphFormat para{};
+    Qt::Alignment tabAlign = Qt::AlignLeft;
+    int deff = 0;
+    int deftab = kDefaultTabStopTwips;  // RTF 1.9.1 spec default: 720 twips (0.5 inch)
+    int uc = 1;                         // RTF spec default: 1 fallback byte after \uXXXX
+};
+
 /**
  * @brief All scope-pushed formatting state, tracked as one unit.
  *
  * Groups the per-group scopes so entering/leaving a group touches a single
- * object instead of six independent stacks.
+ * object instead of six independent stacks. The values live in the base
+ * class; snapshots are stored separately so only the values are saved.
  */
-struct FormatScopes {
-    ScopeStack<RtfRunFormat>    format;
-    ScopeStack<ParagraphFormat> para;
-    ScopeStack<Qt::Alignment>   tabAlign{Qt::AlignLeft};
-    ScopeStack<int>             deff{0};
-    ScopeStack<int>             deftab{kDefaultTabStopTwips};  // RTF 1.9.1 spec default: 720 twips (0.5 inch)
-    ScopeStack<int>             uc{1};         // RTF spec default: 1 fallback byte after \uXXXX
-
-    void enterScope() {
-        format.enterScope();
-        para.enterScope();
-        tabAlign.enterScope();
-        deff.enterScope();
-        deftab.enterScope();
-        uc.enterScope();
-    }
+struct FormatScopes : FormatScopesState {
+    void enterScope() { _stack.push_back(static_cast<FormatScopesState&>(*this)); }
     void leaveScope() {
-        format.leaveScope();
-        para.leaveScope();
-        tabAlign.leaveScope();
-        deff.leaveScope();
-        deftab.leaveScope();
-        uc.leaveScope();
+        if (!_stack.empty()) {
+            static_cast<FormatScopesState&>(*this) = std::move(_stack.back());
+            _stack.pop_back();
+        }
     }
+
+private:
+    std::vector<FormatScopesState> _stack;
 };
 
 /**

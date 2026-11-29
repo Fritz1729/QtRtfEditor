@@ -94,24 +94,20 @@ const char* UnderlineStyleTag(RtfUnderlineStyle style) {
 
 void WriteConditionalFormatOff(ostringstream& out, const RtfRunFormat& cur, const RtfRunFormat& lastEmitted, bool trailingSpace) {
     const char* space = trailingSpace ? " " : "";
-    if (!cur.bold && lastEmitted.bold) out << "\\b0" << space;
-    if (!cur.italic && lastEmitted.italic) out << "\\i0" << space;
-    if (!cur.superscript && lastEmitted.superscript) out << "\\super0" << space;
-    if (!cur.subscript && lastEmitted.subscript) out << "\\sub0" << space;
-    if (cur.colorIndex == 0 && lastEmitted.colorIndex != 0) out << "\\cf0" << space;
-    if (cur.bgColorIndex == 0 && lastEmitted.bgColorIndex != 0) out << "\\cb0" << space;
+    for (const RunFormatBoolField& field : kRunFormatBoolFields) {
+        if (!(cur.*field.member) && lastEmitted.*field.member)
+            out << field.offTag << space;
+    }
+    for (const RunFormatIntField& field : kRunFormatIntFields) {
+        if (field.member && field.offTag && cur.*field.member == 0 && lastEmitted.*field.member != 0)
+            out << field.offTag << space;
+    }
     if (cur.underlineStyle == RtfUnderlineStyle::NoUnderline && lastEmitted.underlineStyle != RtfUnderlineStyle::NoUnderline)
         out << "\\ul0" << space;
-    if (!cur.strikeOut && lastEmitted.strikeOut) out << "\\strike0" << space;
     if (cur.capitalization == QFont::MixedCase && lastEmitted.capitalization == QFont::AllUppercase)
         out << "\\caps0" << space;
     if (cur.capitalization == QFont::MixedCase && lastEmitted.capitalization == QFont::SmallCaps)
         out << "\\scaps0" << space;
-    if (!cur.kerning && lastEmitted.kerning) out << "\\kerning0" << space;
-    if (!cur.protected_ && lastEmitted.protected_) out << "\\protect0" << space;
-    if (cur.upOffset == 0 && lastEmitted.upOffset != 0) out << "\\up0" << space;
-    if (cur.dnOffset == 0 && lastEmitted.dnOffset != 0) out << "\\dn0" << space;
-    if (cur.ulColorIndex == 0 && lastEmitted.ulColorIndex != 0) out << "\\ulc0" << space;
 }
 
 bool IsFormatActive(const RtfRunFormat& fmt) {
@@ -653,33 +649,25 @@ void BlockExportContext::EmitFormatDelta(const RtfRunFormat& cur, RtfRunFormat& 
     // set that the body does not inherit.
     WriteConditionalFormatOff(out, cur, lastEmitted, true);
 
-    if (firstRun || cur.fontSize != lastEmitted.fontSize)
-        out << "\\fs" << cur.fontSize << ' ';
-    if (cur.fontIndex != lastEmitted.fontIndex)
-        out << "\\f" << cur.fontIndex << ' ';
-    if (cur.colorIndex != lastEmitted.colorIndex)
-        out << "\\cf" << cur.colorIndex << ' ';
-    if (cur.bgColorIndex != lastEmitted.bgColorIndex)
-        out << "\\cb" << cur.bgColorIndex << ' ';
-    if (cur.bold && !lastEmitted.bold) out << "\\b ";
-    if (cur.italic && !lastEmitted.italic) out << "\\i ";
-    if (cur.strikeOut && !lastEmitted.strikeOut) out << "\\strike ";
+    for (const RunFormatIntField& field : kRunFormatIntFields) {
+        if (!field.member) continue;
+        if (field.member == &RtfRunFormat::fontSize) {
+            if (firstRun || cur.fontSize != lastEmitted.fontSize)
+                out << field.onTag << cur.fontSize << ' ';
+        } else if (cur.*field.member != lastEmitted.*field.member) {
+            out << field.onTag << cur.*field.member << ' ';
+        }
+    }
+    for (const RunFormatBoolField& field : kRunFormatBoolFields) {
+        if (cur.*field.member && !(lastEmitted.*field.member))
+            out << field.onTag << ' ';
+    }
     if (cur.underlineStyle != RtfUnderlineStyle::NoUnderline && cur.underlineStyle != lastEmitted.underlineStyle)
         out << UnderlineStyleTag(cur.underlineStyle) << ' ';
-    if (cur.superscript && !lastEmitted.superscript) out << "\\super ";
-    if (cur.subscript && !lastEmitted.subscript) out << "\\sub ";
     if (cur.capitalization != QFont::MixedCase && cur.capitalization != lastEmitted.capitalization) {
         if (cur.capitalization == QFont::AllUppercase) out << "\\caps ";
         if (cur.capitalization == QFont::SmallCaps) out << "\\scaps ";
     }
-    if (cur.kerning && !lastEmitted.kerning) out << "\\kerning ";
-    if (cur.expnd != lastEmitted.expnd) out << "\\expnd" << cur.expnd << ' ';
-    if (cur.protected_ && !lastEmitted.protected_) out << "\\protect ";
-    if (cur.upOffset != lastEmitted.upOffset) out << "\\up" << cur.upOffset << ' ';
-    if (cur.dnOffset != lastEmitted.dnOffset) out << "\\dn" << cur.dnOffset << ' ';
-    if (cur.langId != lastEmitted.langId) out << "\\lang" << cur.langId << ' ';
-    if (cur.highlightIndex != lastEmitted.highlightIndex) out << "\\highlight" << cur.highlightIndex << ' ';
-    if (cur.ulColorIndex != lastEmitted.ulColorIndex) out << "\\ulc" << cur.ulColorIndex << ' ';
 
     lastEmitted = cur;
 }

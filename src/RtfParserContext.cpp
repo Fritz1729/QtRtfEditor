@@ -55,7 +55,7 @@ std::pair<std::string, int> ParseControlWordWithArg(InputReader& input) {
 }
 
 void ResetListAndTabState(FormatScopes& scopes, ListState& list) {
-    scopes.tabAlign.get() = Qt::AlignLeft;
+    scopes.tabAlign = Qt::AlignLeft;
     list.listId = 0;
     list.listLevel = 0;
     list.listStyle = RtfListStyle::None;
@@ -70,13 +70,13 @@ void FlushCurrentParagraph(RtfDocument& doc, RtfParagraph& currentParagraph,
         return;
     }
     list.paragraphFlushed = true;
-    currentParagraph.format = scopes.para.get();
+    currentParagraph.format = scopes.para;
     currentParagraph.listId = list.listId;
     currentParagraph.listLevel = list.listLevel;
     currentParagraph.listStyle = list.listStyle;
-    currentParagraph.listIndent = scopes.para.get().leftIndent;
-    currentParagraph.defaultFontIndex = scopes.deff.get();
-    currentParagraph.defaultTabStopTwips = scopes.deftab.get();
+    currentParagraph.listIndent = scopes.para.leftIndent;
+    currentParagraph.defaultFontIndex = scopes.deff;
+    currentParagraph.defaultTabStopTwips = scopes.deftab;
     doc.elements.push_back(std::move(currentParagraph));
     currentParagraph = {};
 }
