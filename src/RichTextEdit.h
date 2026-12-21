@@ -58,6 +58,12 @@ public:
      */
     void Load(const std::string& blob, FormatMode mode);
 
+    /**
+     * @brief Serialize document content as RTF or HTML.
+     * @param mode  Format mode (Rtf or Html).
+     * @throws std::invalid_argument if mode is not Rtf or Html.
+     * @throws std::runtime_error on serious serialization errors.
+     */
     std::string Save(FormatMode mode) const;
 
     /**

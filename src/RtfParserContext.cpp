@@ -1,6 +1,8 @@
 #include "RtfParserContext.h"
 
 #include <cctype>
+#include <limits>
+#include <stdexcept>
 
 namespace Rte {
 
@@ -43,11 +45,17 @@ std::pair<std::string, int> ParseControlWordWithArg(InputReader& input) {
     bool hasArg = arg >= 0;
     if (!hasArg && input.PeekIs('-') && input.PeekIf(IsDigit, 1)) {
         input.SkipAs('-');
-        arg = 0;
+        unsigned int magnitude = 0;
         while (!input.IsEof() && IsDigit(input.Peek())) {
-            arg = arg * 10 + (input.Advance() - '0');
+            const unsigned int digit = static_cast<unsigned int>(input.Advance() - '0');
+            if (magnitude > (std::numeric_limits<unsigned int>::max() - digit) / 10u)
+                throw std::runtime_error("integer overflow in RTF input");
+            magnitude = magnitude * 10u + digit;
         }
-        arg = -arg;
+        if (magnitude > 2147483648u)
+            throw std::runtime_error("integer overflow in RTF input");
+        arg = (magnitude == 2147483648u) ? std::numeric_limits<int>::min()
+                                        : -static_cast<int>(magnitude);
         hasArg = true;
     }
     input.ConsumeControlDelimiter(hasArg);

@@ -70,19 +70,16 @@ public:
         return _pos + offset < _input.size() ? pred(_input[_pos + offset]) : false;
     }
 
-    char Advance() { return _input[_pos++]; }
-    void AdvanceBy(size_t n) { _pos += n; }
-    bool AdvanceIf(char c) {
-        if (_pos < _input.size() && _input[_pos] == c) { _pos++; return true; }
-        return false;
-    }
+    char Advance();
+    void AdvanceBy(size_t n);
+    bool AdvanceIf(char c);
 
     void SkipAs(char expected);
-    void Seek(size_t pos) { _pos = pos; }
 
     bool ConsumeMatch(std::string_view s);
 
     int ParseInt();
+    int ReadDecimalDigits();
     std::pair<std::string, int> ReadControlWord();
 
     void ConsumeControlDelimiter(bool hasArg);
@@ -98,6 +95,7 @@ public:
     [[nodiscard]] std::string ReadStarDestWord();
 
 private:
+    static int AccumulateDecimalDigit(int value, int digit);
     [[nodiscard]] bool Matches(std::string_view s) const;
 };
 

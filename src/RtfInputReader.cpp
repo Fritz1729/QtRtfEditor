@@ -1,6 +1,31 @@
 #include "RtfInputReader.h"
 
+#include <limits>
+#include <stdexcept>
+
 namespace Rte {
+
+int InputReader::AccumulateDecimalDigit(int value, int digit) {
+    if (value > (std::numeric_limits<int>::max() - digit) / 10)
+        throw std::runtime_error("integer overflow in RTF input");
+    return value * 10 + digit;
+}
+
+char InputReader::Advance() {
+    if (IsEof()) throw std::runtime_error("Advance at end of input");
+    return _input[_pos++];
+}
+
+void InputReader::AdvanceBy(size_t n) {
+    if (n > _input.size() - _pos)
+        throw std::runtime_error("AdvanceBy past end of input");
+    _pos += n;
+}
+
+bool InputReader::AdvanceIf(char c) {
+    if (_pos < _input.size() && _input[_pos] == c) { _pos++; return true; }
+    return false;
+}
 
 bool InputReader::Matches(std::string_view s) const {
     if (_pos + s.size() > _input.size()) return false;
@@ -18,12 +43,16 @@ bool InputReader::ConsumeMatch(std::string_view s) {
 }
 
 int InputReader::ParseInt() {
-    int val = 0;
+    return ReadDecimalDigits();
+}
+
+int InputReader::ReadDecimalDigits() {
+    int value = 0;
     while (!IsEof() && IsDigit(_input[_pos])) {
-        val = val * 10 + (_input[_pos] - '0');
-        _pos++;
+        value = AccumulateDecimalDigit(value, _input[_pos] - '0');
+        ++_pos;
     }
-    return val;
+    return value;
 }
 
 std::pair<std::string, int> InputReader::ReadControlWord() {
@@ -32,7 +61,7 @@ std::pair<std::string, int> InputReader::ReadControlWord() {
     bool hasArg = false;
     while (!IsEof() && (IsWordChar(_input[_pos]) || IsDigit(_input[_pos]))) {
         if (_input[_pos] >= '0' && _input[_pos] <= '9') {
-            arg = arg * 10 + (_input[_pos] - '0');
+            arg = AccumulateDecimalDigit(arg, _input[_pos] - '0');
             hasArg = true;
         } else {
             word += static_cast<char>(static_cast<unsigned char>(_input[_pos]) | 0x20);
@@ -79,12 +108,12 @@ std::string InputReader::ReadStarDestWord() {
     if (!IsEof() && PeekIs('\\')) {
         Advance();
         SkipWhitespace();
-        if (!IsEof() && Rte::IsWordChar(Peek())) {
+        if (!IsEof() && IsWordChar(Peek())) {
             auto [w, a] = ReadControlWord();
             word = w;
         }
     }
-    Seek(saved);
+    _pos = saved;
     return word;
 }
 

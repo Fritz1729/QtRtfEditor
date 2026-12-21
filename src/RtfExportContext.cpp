@@ -76,8 +76,22 @@ string RtfEscape(const QString& text) {
     string result;
     result.reserve(static_cast<size_t>(text.size()) * 2);
 
-    for (const QChar& ch : text) {
-        ushort code = ch.unicode();
+    for (size_t i = 0; i < static_cast<size_t>(text.size()); ++i) {
+        ushort code = text.at(static_cast<int>(i)).unicode();
+        if (code >= 0xD800 && code <= 0xDBFF) {
+            if (i + 1 < static_cast<size_t>(text.size())) {
+                const ushort low = text.at(static_cast<int>(i + 1)).unicode();
+                if (low >= 0xDC00 && low <= 0xDFFF) {
+                    const int cp = 0x10000 + ((code - 0xD800) << 10) + (low - 0xDC00);
+                    result += "\\u" + std::to_string(cp) + "?";
+                    ++i;
+                    continue;
+                }
+            }
+            throw std::runtime_error("unpaired high surrogate in text");
+        }
+        if (code >= 0xDC00 && code <= 0xDFFF)
+            throw std::runtime_error("unpaired low surrogate in text");
         if (code == '\\') {
             result += "\\\\";
         } else if (code == '{') {

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <stdexcept>
 #include <string>
 
 #include "RtfTypes.h"
@@ -28,9 +29,13 @@ public:
     RtfDocument Parse(const std::string& rtf, int codePage = 1252);
 
 private:
+    static constexpr int kMaxGroupDepth = 256;
+
     struct ParserScope {
         RtfParser& parser;
         ParserScope(RtfParser& p) : parser(p) {
+            if (p._groupDepth >= kMaxGroupDepth)
+                throw std::runtime_error("parser group nesting limit");
             p._groupDepth++;
             p.PushState();
         }

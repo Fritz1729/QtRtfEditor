@@ -7,6 +7,7 @@
 #include <QTextBlock>
 #include <QTextCursor>
 #include <algorithm>
+#include <stdexcept>
 
 namespace Rte {
 
@@ -28,6 +29,8 @@ void RichTextEdit::Load(const std::string& blob, FormatMode mode) {
         case FormatMode::Html:
             LoadHtml(blob);
             break;
+        default:
+            throw std::invalid_argument("unknown FormatMode");
     }
 }
 
@@ -37,8 +40,9 @@ std::string RichTextEdit::Save(FormatMode mode) const {
             return SerializeRtf();
         case FormatMode::Html:
             return SerializeHtml();
+        default:
+            throw std::invalid_argument("unknown FormatMode");
     }
-    return {};
 }
 
 void RichTextEdit::SetProtection(std::size_t start, std::size_t end) {

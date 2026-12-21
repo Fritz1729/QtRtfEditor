@@ -10,6 +10,7 @@
 #include <QTextTableCell>
 #include <QTextTableCellFormat>
 #include <QtTest>
+#include <stdexcept>
 #include "RtfCompare.h"
 #include "RtfParser.h"
 #include <RichTextEdit/RichTextEdit.h>
@@ -17,6 +18,18 @@
 using namespace Rte;
 
 namespace {
+
+template<typename Exception, typename F>
+static bool Throws(F&& fn) {
+    try {
+        fn();
+    } catch (const Exception&) {
+        return true;
+    } catch (...) {
+        return false;
+    }
+    return false;
+}
 
 void AssertRtfIdentical(const std::string& rtfA, const std::string& rtfB) {
     std::string reason;
@@ -231,6 +244,15 @@ private slots:
     void TwipsUnitsImportCellPadding();
     void TwipsUnitsExportMargins();
     void DefaultDeftabTwips();
+
+    // Robustness against hostile/malformed input
+    void DeepNestingThrows();
+    void ModerateNestingParses();
+    void IntegerOverflowThrows();
+    void UnicodeSurrogatePair();
+    void LoneSurrogateThrows();
+    void MalformedInputThrows();
+    void InvalidFormatModeThrows();
 };
 
 void TestSemanticComparison::DifferentText() {
@@ -1392,6 +1414,92 @@ void TestSemanticComparison::DefaultDeftabTwips() {
     // RTF 1.9.1 spec: default tab stop is 720 twips when \deftab is absent
     RtfDocument doc = RtfParser{}.Parse(R"({\rtf1\ansi\deff0 Text\par})");
     QCOMPARE(doc.defaultTabStopTwips, 720);
+}
+
+void TestSemanticComparison::DeepNestingThrows() {
+    const std::string rtf = std::string(300, '{') + "x" + std::string(300, '}');
+    QVERIFY(Throws<std::runtime_error>([&] { RtfParser{}.Parse(rtf); }));
+}
+
+void TestSemanticComparison::ModerateNestingParses() {
+    const std::string rtf = "{\\rtf1\\ansi" + std::string(10, '{') +
+        " Text" + std::string(10, '}') + "\\par}";
+    std::string reason;
+    QCOMPARE(CompareRtf(rtf, "{\\rtf1\\ansi Text\\par}", reason),
+             RtfCompareResult::Identical);
+    QVERIFY(reason.empty());
+}
+
+void TestSemanticComparison::IntegerOverflowThrows() {
+    const std::vector<std::string> cases = {
+        "{\\rtf1\\fs99999999999999999999 Text\\par}",
+        "{\\rtf1\\li-99999999999999999999 Text\\par}",
+        "{\\rtf1{\\colortbl ;\\red99999999999999999999;}}",
+        "{\\rtf1{\\fonttbl{\\f0\\fcharset99999999999999999999 Arial;}}}",
+        "{\\rtf1\\u99999999999999999? Text\\par}",
+    };
+    for (const std::string& rtf : cases) {
+        QVERIFY2(Throws<std::runtime_error>([&] { RtfParser{}.Parse(rtf); }),
+                 rtf.c_str());
+    }
+}
+
+void TestSemanticComparison::UnicodeSurrogatePair() {
+    const std::string pairForm = "{\\rtf1\\ansi\\u55357\\u56832?\\par}";
+    const std::string emojiUtf8 = "\xF0\x9F\x98\x80";
+
+    RtfDocument parsed = RtfParser{}.Parse(pairForm);
+    const RtfParagraph& para = std::get<RtfParagraph>(parsed.elements.front());
+    QVERIFY(!para.runs.empty());
+    QCOMPARE(para.runs.front().text, emojiUtf8);
+
+    Rte::RichTextEdit editor;
+    editor.Load(pairForm, Rte::FormatMode::Rtf);
+    const std::string saved = editor.Save(Rte::FormatMode::Rtf);
+    QVERIFY(saved.find("\\u128512?") != std::string::npos);
+    RtfDocument reparsed = RtfParser{}.Parse(saved);
+    const RtfParagraph& reparsedPara = std::get<RtfParagraph>(reparsed.elements.front());
+    QVERIFY(!reparsedPara.runs.empty());
+    QCOMPARE(reparsedPara.runs.front().text, emojiUtf8);
+}
+
+void TestSemanticComparison::LoneSurrogateThrows() {
+    QVERIFY(Throws<std::runtime_error>(
+        [] { RtfParser{}.Parse("{\\rtf1\\ansi\\u55357?\\par}"); }));
+    QVERIFY(Throws<std::runtime_error>(
+        [] { RtfParser{}.Parse("{\\rtf1\\ansi\\u56832?\\par}"); }));
+
+    Rte::RichTextEdit editor;
+    const char16_t loneHigh[] = {0xD83D};
+    editor.setPlainText(QString::fromUtf16(loneHigh, 1));
+    QVERIFY(Throws<std::runtime_error>(
+        [&] { editor.Save(Rte::FormatMode::Rtf); }));
+    const char16_t loneLow[] = {0xDE00};
+    editor.setPlainText(QString::fromUtf16(loneLow, 1));
+    QVERIFY(Throws<std::runtime_error>(
+        [&] { editor.Save(Rte::FormatMode::Rtf); }));
+}
+
+void TestSemanticComparison::MalformedInputThrows() {
+    const std::vector<std::string> cases = {
+        "{\\rtf1\\'4",
+        "{\\rtf1{\\pict\\pngblip 8950",
+        "{\\rtf1\\",
+    };
+    for (const std::string& rtf : cases) {
+        QVERIFY2(Throws<std::runtime_error>([&] { RtfParser{}.Parse(rtf); }),
+                 rtf.c_str());
+    }
+}
+
+void TestSemanticComparison::InvalidFormatModeThrows() {
+    Rte::RichTextEdit editor;
+    QVERIFY(Throws<std::invalid_argument>([&] {
+        editor.Load("x", static_cast<Rte::FormatMode>(42));
+    }));
+    QVERIFY(Throws<std::invalid_argument>([&] {
+        editor.Save(static_cast<Rte::FormatMode>(42));
+    }));
 }
 
 static int RunTest(int argc, char **argv) {

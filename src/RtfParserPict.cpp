@@ -45,7 +45,7 @@ std::vector<uint8_t> HexToBytes(const std::string& hex) {
     std::vector<uint8_t> result;
     result.reserve(hex.size() / 2);
     for (size_t i = 0; i + 1 < hex.size(); i += 2) {
-        result.push_back(Rte::HexCharValue(hex[i]) << 4 | Rte::HexCharValue(hex[i + 1]));
+        result.push_back(HexCharValue(hex[i]) << 4 | HexCharValue(hex[i + 1]));
     }
     return result;
 }

@@ -36,6 +36,7 @@ RtfDocument RtfParser::Parse(const string& rtf, int codePage) {
     _scopes = FormatScopes{};
     _list = ListState{};
     _fieldAnchorHref.clear();
+    _groupDepth = 0;
 
     Parse();
     FinalizeRun();
@@ -346,11 +347,12 @@ void RtfParser::RestoreState() {
 void RtfParser::ParseControl() {
     _input.SkipAs('\\');
 
-    if (_input.IsEof()) return;
+    if (_input.IsEof())
+        throw std::runtime_error("unexpected end of input after '\\'");
 
     char c = _input.Peek();
 
-    if (Rte::IsDigit(c)) {
+    if (IsDigit(c)) {
         _input.SkipAs(c);
     } else if (c == '{') {
         _input.SkipAs('{');
@@ -375,7 +377,7 @@ void RtfParser::ParseControl() {
         }
     } else if (c == 't') {
         // Tab character — only if not followed by more word chars (\trowd etc.)
-        if (_input.IsEof() || !_input.PeekIf(Rte::IsWordChar, 1)) {
+        if (_input.IsEof() || !_input.PeekIf(IsWordChar, 1)) {
             _input.SkipAs('t');
             _literalText += static_cast<char>(9);
             // Consume space delimiter for \t
@@ -392,8 +394,8 @@ void RtfParser::ParseControl() {
         // Hex escape: \\'hh — charset-aware decoding
         _input.SkipAs('\'');
         int val = 0;
-        for (int h = 0; h < 2 && !_input.IsEof(); ++h) {
-            val = val * 16 + Rte::HexCharValue(_input.Advance());
+        for (int h = 0; h < 2; ++h) {
+            val = val * 16 + HexCharValue(_input.Advance());
         }
         int fcharset = 0;
         string fontFamily;
@@ -403,7 +405,7 @@ void RtfParser::ParseControl() {
             fontFamily = _doc.fonts[static_cast<size_t>(fi)].family;
         }
         AppendUtf8(static_cast<uint32_t>(MapHexByteToCodepoint(val, fcharset, _doc.codePage, fontFamily)));
-    } else if ((c == 'u' || c == 'U') && !_input.IsEof() && (_input.PeekIf(Rte::IsDigit, 1) || _input.PeekIs('-', 1))) {
+    } else if ((c == 'u' || c == 'U') && !_input.IsEof() && (_input.PeekIf(IsDigit, 1) || _input.PeekIs('-', 1))) {
         // Unicode escape: \uNNN? (only if 'u' is immediately followed by digit)
         ParseUnicodeEscape();
     } else {
@@ -429,25 +431,27 @@ void RtfParser::ParseUnicodeEscape() {
         negative = true;
         _input.SkipAs('-');
     }
-    int val = 0;
-    while (!_input.IsEof() && Rte::IsDigit(_input.Peek())) {
-        val = val * 10 + (_input.Advance() - '0');
-    }
+    int val = _input.ReadDecimalDigits();
     if (negative) val = -val;
 
     // Convert UTF-16 to UTF-8
     int cp = val;
     if (cp < 0) cp += 65536;  // normalize negative UTF-16 values
+    if (cp < 0 || cp > 0x10FFFF)
+        throw std::runtime_error("invalid unicode escape");
     if (cp >= 0xD800 && cp <= 0xDBFF) {
-        // High surrogate — expect low surrogate
-        if (_input.PeekIs("\\u")) {
-            _input.AdvanceBy(2);
-            int low = 0;
-            while (!_input.IsEof() && Rte::IsDigit(_input.Peek())) {
-                low = low * 10 + (_input.Advance() - '0');
-            }
-            cp = 0x10000 + ((cp - 0xD800) << 10) + (low - 0xDC00);
-        }
+        // High surrogate — a low surrogate must follow immediately.
+        if (!_input.PeekIs("\\u"))
+            throw std::runtime_error("unpaired high surrogate in unicode escape");
+        _input.AdvanceBy(2);
+        if (!_input.PeekIf(IsDigit))
+            throw std::runtime_error("invalid low surrogate in unicode escape");
+        const int low = _input.ReadDecimalDigits();
+        if (low < 0xDC00 || low > 0xDFFF)
+            throw std::runtime_error("invalid low surrogate in unicode escape");
+        cp = 0x10000 + ((cp - 0xD800) << 10) + (low - 0xDC00);
+    } else if (cp >= 0xDC00 && cp <= 0xDFFF) {
+        throw std::runtime_error("unpaired low surrogate in unicode escape");
     }
     AppendUtf8(static_cast<uint32_t>(cp));
 
@@ -485,7 +489,7 @@ void RtfParser::ParseField() {
         } else if (_input.PeekIs('\\')) {
             // Control word at field level — skip
             ParseControl();
-            while (!_input.IsEof() && !_input.PeekIs('}') && Rte::IsWhitespace(_input.Peek())) {
+            while (!_input.IsEof() && !_input.PeekIs('}') && IsWhitespace(_input.Peek())) {
                 _input.Advance();
             }
         } else {
@@ -651,6 +655,8 @@ void RtfParser::FinalizeRun() {
 }
 
 void RtfParser::AppendUtf8(uint32_t cp) {
+    if (cp > 0x10FFFF || (cp >= 0xD800 && cp <= 0xDFFF))
+        throw std::runtime_error("invalid unicode codepoint");
     if (cp < 0x80) {
         _literalText += static_cast<char>(cp);
     } else if (cp < 0x800) {
