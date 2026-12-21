@@ -6,7 +6,7 @@ QtRtfEditor targets the Rich Edit 1.0–2.0 feature set, the Delphi TRichEdit co
 
 ## Full Support
 
-Character and paragraph formatting, Unicode, tables, and images are fully supported with roundtrip fidelity.
+Character and paragraph formatting, Unicode, tables, and images are supported with roundtrip fidelity for the features listed below. Known exceptions: image crop offsets (`\piccropl/r/t/b`) are parsed but not applied, merged cells (`\clmrg`) are imported as separate cells, and nested tables throw `std::runtime_error` on import.
 
 ### Character Formatting
 

@@ -44,7 +44,7 @@ Atomic unit tests for `CompareRtf()`. Each test constructs two `RtfDocument` str
 
 Linked against: `QtRtfEditor::QtRtfEditor`, `Qt6::Test`.
 
-**Note:** `CompareRtf()` uses a 1-second timeout; the worker thread is joined on timeout to ensure clean termination. CTest enforces a 60-second global timeout per test executable.
+**Note:** `CompareRtf()` runs synchronously on the calling thread. CTest enforces a 15-second timeout per test executable (`install_smoke`: 300 seconds).
 
 ### test_roundtrip
 
@@ -64,6 +64,16 @@ Data-driven test that iterates over `tests/TestData/*.rtf` files. For each file:
 | `RtfCompare.h` | `CompareRtf()`, `CompareImage()` declarations |
 
 `test_roundtrip` takes the test data directory as its first (positional) argument, passed via `add_test`.
+
+### fuzz_parse (optional, Clang only)
+
+libFuzzer target feeding mutated input to `RtfParser::Parse()`; built only with `-DBUILD_FUZZING=ON`. Seed corpus: `tests/TestData/*.rtf`. The CI `fuzz` job runs it for 30 seconds under ASan/UBSan. Crashes found here become regression tests.
+
+```bash
+cmake -B build-fuzz -DCMAKE_CXX_COMPILER=clang++ -DBUILD_FUZZING=ON
+cmake --build build-fuzz --target fuzz_parse
+./build-fuzz/bin/fuzz_parse tests/TestData -max_total_time=30
+```
 
 ## RtfCompare
 
