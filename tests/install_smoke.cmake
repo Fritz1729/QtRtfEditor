@@ -62,15 +62,16 @@ set(_env "QT_QPA_PLATFORM=offscreen")
 if(CMAKE_HOST_WIN32)
     set(_exe_dir "${_consumer_build}/${QT_RTF_EDITOR_CONFIG}")
     set(_exe "${_exe_dir}/smoke_consumer.exe")
-    # The consumer exe needs the installed library DLL next to it. On
-    # Windows a shared library is a RUNTIME artifact, so install(TARGETS)
-    # puts the DLL in <prefix>/bin (default RUNTIME destination) while the
-    # import library goes to <prefix>/lib — search both.
-    file(GLOB _prefix_dlls "${_prefix}/bin/*.dll" "${_prefix}/lib/*.dll")
-    if(NOT _prefix_dlls MATCHES "QtRtfEditor")
+    # The consumer exe needs the installed library DLL next to it. Where
+    # install(TARGETS) puts a Windows DLL (bin/, lib/, or a config
+    # subfolder of either) is generator-dependent, so search the whole
+    # prefix recursively. Static builds install no DLL at all.
+    file(GLOB_RECURSE _prefix_dlls "${_prefix}/*.dll")
+    if(QT_RTF_EDITOR_SHARED AND NOT _prefix_dlls MATCHES "QtRtfEditor")
+        file(GLOB_RECURSE _prefix_files "${_prefix}/*")
         message(FATAL_ERROR
-            "install-smoke: QtRtfEditor.dll not found under ${_prefix} "
-            "(searched bin/ and lib/)")
+            "install-smoke: QtRtfEditor.dll not found under ${_prefix}:\n"
+            "  ${_prefix_files}")
     endif()
     foreach(_dll IN LISTS _prefix_dlls)
         file(COPY "${_dll}" DESTINATION "${_exe_dir}")
