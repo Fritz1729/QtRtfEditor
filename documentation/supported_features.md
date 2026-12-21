@@ -142,4 +142,4 @@ no extra grouping is emitted.
 | `RtfControl.cpp` | Control word dispatch table |
 | `RtfParser.cpp` | Recursive descent tokenizer and group handling |
 | `RtfImport.cpp` | RtfDocument -> QTextDocument conversion |
-| `RtfExport.cpp` | QTextDocument -> RTF serialization |
+| `RtfExport.cpp` + `RtfExport{Context,Resources,Images,Tables,Blocks}.cpp` | QTextDocument -> RTF serialization |

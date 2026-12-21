@@ -170,4 +170,9 @@ Format detection uses `rtfImageFormat` document property. Blip tag mapping: jpg 
 | File | Purpose |
 |------|---------|
 | `RtfExport.h` | `ExportRtf()`, `ExportHtml()` declarations |
-| `RtfExport.cpp` | Manual RTF generation, font/color collection, table/image export |
+| `RtfExport.cpp` | Orchestration: resource collection, header emission (`\fonttbl`/`\colortbl`/`\listtable`, metadata), frame walk |
+| `RtfExportContext.h/.cpp` | Shared helpers: colors, borders, text/format/paragraph emission, `BlockExportContext` |
+| `RtfExportResources.cpp` | `CollectDocumentResources()`, `CollectTableCellColors()` pre-scan |
+| `RtfExportImages.cpp` | `EmitImageAsPict()` (`\pict` emission) |
+| `RtfExportTables.cpp` | `ExportTable()` (`\trowd`/`\cellx`/`\row`) |
+| `RtfExportBlocks.cpp` | `BlockExportContext` implementation: block, text-run and anchor (`\field`) emission |

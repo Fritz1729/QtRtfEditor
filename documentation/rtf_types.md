@@ -177,8 +177,8 @@ Qt user property IDs used to store RTF metadata in `QTextDocument`:
 | `EffectiveCellPadding(cellPad, rowPad)` | Compute max(cellPad, rowPad) |
 | `TwipsToPoints(twips)` | Twips to points (RtfImport.cpp) |
 | `HalfPointsToPoints(halfPts)` | Half-points to points, for \brdrw (RtfImport.cpp) |
-| `PointsToTwips(pts)` | Points to twips (RtfExport.cpp) |
-| `PointsToHalfPoints(pts)` | Points to half-points, for \brdrw (RtfExport.cpp) |
+| `PointsToTwips(pts)` | Points to twips (RtfTypes.h) |
+| `PointsToHalfPoints(pts)` | Points to half-points, for \brdrw (RtfTypes.h) |
 | `ByteArrayToVector(ba)` | QByteArray to std::vector<uint8_t> |
 | `VectorToByteArray(v)` | std::vector<uint8_t> to QByteArray |
 | `QtUlStyleFor(rtfStyle)` | RtfUnderlineStyle to QTextCharFormat::UnderlineStyle |
