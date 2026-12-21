@@ -49,7 +49,8 @@ if(CMAKE_PROJECT_NAME STREQUAL PROJECT_NAME)
 endif()
 
 # --- Examples ---
-if(CMAKE_PROJECT_NAME STREQUAL PROJECT_NAME)
+option(BUILD_DEMO "Build the demo application" ON)
+if(BUILD_DEMO AND CMAKE_PROJECT_NAME STREQUAL PROJECT_NAME)
     add_subdirectory(demo)
 endif()
 
