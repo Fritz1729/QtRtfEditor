@@ -4,6 +4,8 @@
 
 #include <QTextBlock>
 #include <QTextBlockFormat>
+#include <QTextDocument>
+#include <QTextFrame>
 #include <QTextList>
 #include <QTextTableCellFormat>
 
@@ -81,6 +83,21 @@ void EmitBorderSpec(std::ostringstream& out, double width, QTextFrameFormat::Bor
                     int colorIdx);
 void EmitBorderSide(std::ostringstream& out, const char* sideTag, double width,
                     QTextFrameFormat::BorderStyle style, int colorIdx);
+
+// Resources collected from a pre-scan of the document, shared by the
+// header (fonttbl/colortbl/listtable) and content emission.
+struct DocumentResources {
+    std::map<std::string, int> fontMap;
+    std::vector<QColor> colorList;
+    std::vector<QColor> bgColorList;
+    // Collected lists in document order; a list's \listid is its index + 1.
+    std::vector<std::pair<const QTextList*, RtfListStyle>> lists;
+    int defaultFontIdx = 0;
+};
+
+void CollectDocumentResources(const QTextDocument& document, const QFont& defaultFont,
+                              DocumentResources& res);
+void CollectTableCellColors(QTextFrame* frame, std::vector<QColor>& colorList);
 
 void CollectAnchorRanges(const QTextBlock& block, std::vector<AnchorRange>& ranges,
                          std::map<std::size_t, std::size_t>& fragToRange);
