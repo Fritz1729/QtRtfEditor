@@ -1,6 +1,8 @@
 #include "RtfParserTable.h"
 #include "RtfParserContext.h"
 
+#include <stdexcept>
+
 namespace Rte {
 
 namespace {
@@ -76,6 +78,9 @@ void TableParser::Reset() {
 void TableParser::HandleControl(RtfControl::TableCtrlWord ctrl, int arg) {
     switch (ctrl) {
     case RtfControl::TableCtrlWord::Trowd:
+        if (_inRow) {
+            throw std::runtime_error("nested tables are not supported");
+        }
         if (!_inTable) {
             _inTable = true;
         }

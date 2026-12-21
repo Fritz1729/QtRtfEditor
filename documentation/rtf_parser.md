@@ -107,6 +107,8 @@ Border handling uses a pending border mechanism (`BeginBorderSide` -> accumulate
 
 Hex data is collected as literal characters (0-9, A-F, a-f), then decoded via `QByteArray::fromHex()`.
 
+Display size on import: `\picwgoal`/`\pichgoal` (twips) win over `\picw`/`\pich` (pixels at 96 dpi, scaled by `\picscalex`/`\picscaley`), which win over the natural image size. Crop offsets (`\piccropl/r/t/b`) are parsed but not applied — `QTextImageFormat` has no crop support.
+
 ### Unicode Escapes
 
 `\uNNN?` is handled with UTF-16 surrogate pair support: if the first value is a high surrogate (0xD800-0xDBFF), the parser reads a second `\uNNN` as the low surrogate and combines them into a single codepoint above U+FFFF. After emitting the codepoint, the parser skips `\ucN` fallback bytes (alternate ANSI encoding for backward compatibility).

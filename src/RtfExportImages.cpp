@@ -12,8 +12,9 @@ namespace Rte {
 
 void EmitPictHeader(ostringstream& out, const QString& blipTag, qreal width, qreal height) {
     out << "{\\pict\\" << blipTag.toStdString() << " ";
-    int picwgoal = static_cast<int>(width * kHalfPtToPoint);
-    int pichgoal = static_cast<int>(height * kHalfPtToPoint);
+    // \picwgoal/\pichgoal are in twips (1/20 point), not half-points
+    int picwgoal = PointsToTwips(width);
+    int pichgoal = PointsToTwips(height);
     if (picwgoal > 0) out << "\\picwgoal" << picwgoal;
     if (pichgoal > 0) out << "\\pichgoal" << pichgoal;
     out << ' ';

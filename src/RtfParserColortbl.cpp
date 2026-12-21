@@ -28,7 +28,13 @@ void ParseColortbl(InputReader& input, RtfDocument& doc) {
         // Always add color entry (first entry may be empty "auto" color)
         doc.colors.push_back({r, g, b});
 
-        if (!input.IsEof()) input.Advance(); // skip ';' or '}'
+        if (input.PeekIs(';')) {
+            input.Advance();
+        } else if (input.PeekIs('}')) {
+            break; // last entry without trailing ';'
+        } else if (!input.IsEof()) {
+            input.Advance(); // skip stray character
+        }
     }
     input.SkipAs('}');
 }

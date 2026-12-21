@@ -245,26 +245,29 @@ void BuildImage(QTextCursor& cursor, const RtfImage& img,
                         QTextDocument* document, int& imgCounter) {
     cursor.insertBlock();
 
-    // Determine image size in pixels
-    qreal widthPx = 0, heightPx = 0;
+    // Size priority per dimension: \picwgoal/\pichgoal (twips) win over
+    // \picw/\pich (pixels at 96 dpi, scaled by \picscalex/\picscaley),
+    // which win over the image's natural size.
+    qreal naturalWidth = 0, naturalHeight = 0;
     QByteArray imageData = VectorToByteArray(img.data);
     QBuffer buffer(&imageData);
     buffer.open(QIODevice::ReadOnly);
     QImageReader reader(&buffer);
     QSize size = reader.size();
     if (size.isValid() && size.width() > 0 && size.height() > 0) {
-        widthPx = size.width() * kDpiToPoints;
-        heightPx = size.height() * kDpiToPoints;
+        naturalWidth = size.width() * kDpiToPoints;
+        naturalHeight = size.height() * kDpiToPoints;
     }
 
-    if (widthPx <= 0 || heightPx <= 0) {
-        widthPx = 100;
-        heightPx = 100;
-    }
+    qreal widthPx = (img.picwgoal > 0) ? TwipsToPoints(img.picwgoal)
+        : (img.picw > 0) ? img.picw * kDpiToPoints * img.picscalex / 100.0
+        : naturalWidth * img.picscalex / 100.0;
+    qreal heightPx = (img.pichgoal > 0) ? TwipsToPoints(img.pichgoal)
+        : (img.pich > 0) ? img.pich * kDpiToPoints * img.picscaley / 100.0
+        : naturalHeight * img.picscaley / 100.0;
 
-    // Apply scaling
-    widthPx *= img.picscalex / 100.0;
-    heightPx *= img.picscaley / 100.0;
+    if (widthPx <= 0) widthPx = 100;
+    if (heightPx <= 0) heightPx = 100;
 
     // Register image as resource
     ++imgCounter;
@@ -356,7 +359,7 @@ void FlushTableRows(QTextCursor& cursor, std::vector<const RtfTableRowEntry*>& t
             tableRows[0]->cellxPositions[static_cast<std::size_t>(c)] -
             tableRows[0]->cellxPositions[static_cast<std::size_t>(c - 1)];
         constraints.append(QTextLength(QTextLength::FixedLength,
-            TwipsToPoints(width)));
+            TwipsToPoints(std::max(0, width))));
     }
     tableFmt.setColumnWidthConstraints(constraints);
 

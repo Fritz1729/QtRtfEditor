@@ -40,7 +40,8 @@ color table (RGB), font table (family name, charset;
 ### Layout Tables
 
 Rows, cells, column widths, vertical alignment, per-side borders (solid/dashed, width, color),
-cell padding, row padding, table alignment (left/center/right), row-level borders
+cell padding, row padding, table alignment (left/center/right), row-level borders.
+Nested tables (a table inside a cell) are not supported and throw `std::runtime_error` on import.
 
 ### Embedded Images
 

@@ -16,13 +16,17 @@ void ExportTable(ostringstream& out, QTextTable* table, const vector<QColor>& co
     int colCount = table->columns();
     int rowCount = table->rows();
 
+    if (colCount <= 0 || rowCount <= 0) return;
+
     // Compute cumulative \cellx positions
     vector<int> cellxPositions;
     int cumulative = 0;
     for (int c = 0; c < colCount; ++c) {
-        double width = constraints[c].value(QTextLength::FixedLength);
-        int widthTwips = PointsToTwips(width);
-        cumulative += widthTwips;
+        // columnWidthConstraints() may be shorter than columns()
+        double width = (c < constraints.size())
+            ? constraints[static_cast<size_t>(c)].value(QTextLength::FixedLength)
+            : 0.0;
+        cumulative += PointsToTwips(std::max(0.0, width));
         cellxPositions.push_back(cumulative);
     }
 

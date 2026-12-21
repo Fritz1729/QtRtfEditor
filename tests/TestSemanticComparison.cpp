@@ -53,6 +53,16 @@ QByteArray EncodeImage(int r, int g, int b, const char* format) {
     return data;
 }
 
+QTextImageFormat FirstImageFormat(const QTextDocument* doc) {
+    for (QTextBlock block = doc->begin(); block.isValid(); block = block.next()) {
+        for (QTextBlock::iterator it = block.begin(); !it.atEnd(); ++it) {
+            const QTextCharFormat& fmt = it.fragment().charFormat();
+            if (fmt.isImageFormat()) return fmt.toImageFormat();
+        }
+    }
+    return QTextImageFormat();
+}
+
 } // namespace
 
 class TestSemanticComparison : public QObject {
@@ -253,6 +263,21 @@ private slots:
     void LoneSurrogateThrows();
     void MalformedInputThrows();
     void InvalidFormatModeThrows();
+    void ColortblMissingTrailingSemicolon();
+
+    // Tables: malformed cellx / missing constraints
+    void NonMonotonicCellxClamped();
+    void ExportTableWithoutConstraints();
+
+    // Tables: nesting is unsupported, ragged input must not throw
+    void NestedTableThrows();
+    void RaggedTableParses();
+
+    // Images: picwgoal/pichgoal (twips) and picw/pich scaling
+    void ImageGoalSizeUsed();
+    void ImagePicSizeScaled();
+    void ImageGoalWinsOverPic();
+    void ExportImageGoalInTwips();
 };
 
 void TestSemanticComparison::DifferentText() {
@@ -1500,6 +1525,104 @@ void TestSemanticComparison::InvalidFormatModeThrows() {
     QVERIFY(Throws<std::invalid_argument>([&] {
         editor.Save(static_cast<Rte::FormatMode>(42));
     }));
+}
+
+void TestSemanticComparison::ColortblMissingTrailingSemicolon() {
+    RtfDocument doc = RtfParser{}.Parse(
+        R"({\rtf1\ansi\deff0{\colortbl\red255\green0\blue0}Hello\par})");
+    QCOMPARE(doc.colors.size(), std::size_t{1});
+    QCOMPARE(doc.colors[0].red, 255);
+    QCOMPARE(doc.colors[0].green, 0);
+    QCOMPARE(doc.colors[0].blue, 0);
+    QVERIFY(!doc.elements.empty());
+}
+
+void TestSemanticComparison::NonMonotonicCellxClamped() {
+    Rte::RichTextEdit editor;
+    editor.Load(R"({\rtf1\ansi\deff0{\trowd \cellx2000 \cellx1000 \intbl A\cell \intbl B\cell \row}})",
+                Rte::FormatMode::Rtf);
+    const std::string saved = editor.Save(Rte::FormatMode::Rtf);
+    // Second width would be -1000 twips; clamped to 0, so both \cellx stay 2000
+    int occurrences = 0;
+    for (std::size_t at = saved.find("\\cellx2000"); at != std::string::npos;
+         at = saved.find("\\cellx2000", at + 1)) {
+        ++occurrences;
+    }
+    QCOMPARE(occurrences, 2);
+    QVERIFY(saved.find("\\cellx-") == std::string::npos);
+}
+
+void TestSemanticComparison::ExportTableWithoutConstraints() {
+    Rte::RichTextEdit editor;
+    QTextCursor cursor(editor.document());
+    QTextTable* table = cursor.insertTable(1, 2);
+    QTextTableFormat fmt = table->format();
+    fmt.setColumnWidthConstraints(QVector<QTextLength>());
+    table->setFormat(fmt);
+    const std::string saved = editor.Save(Rte::FormatMode::Rtf);
+    QVERIFY(saved.find("\\cellx") != std::string::npos);
+}
+
+void TestSemanticComparison::NestedTableThrows() {
+    QVERIFY(Throws<std::runtime_error>([] {
+        RtfParser{}.Parse(R"({\rtf1\ansi\deff0{\trowd \cellx2000 \intbl {\trowd \cellx1000 \intbl X\cell \row}\cell \row}})");
+    }));
+}
+
+void TestSemanticComparison::RaggedTableParses() {
+    // \row without \trowd, \cell without \intbl, double \row: no throw
+    RtfParser{}.Parse(R"({\rtf1\ansi\deff0\row \cell \row})");
+    // Second row has fewer cells than the first row's \cellx count
+    RtfDocument doc = RtfParser{}.Parse(
+        R"({\rtf1\ansi\deff0{\trowd \cellx2000 \cellx4000 \intbl A\cell \intbl B\cell \row}{\trowd \cellx2000 \cellx4000 \intbl C\cell \row}})");
+    QCOMPARE(doc.elements.size(), std::size_t{2});
+}
+
+void TestSemanticComparison::ImageGoalSizeUsed() {
+    const QByteArray pngData = EncodeImage(255, 0, 0, "PNG");
+    const std::string hex = QString::fromLatin1(pngData.toHex().data()).toStdString();
+    Rte::RichTextEdit editor;
+    editor.Load("{\\rtf1\\ansi\\deff0{\\pict\\pngblip\\picwgoal400\\pichgoal120 " + hex + "}\\par}",
+                Rte::FormatMode::Rtf);
+    QTextImageFormat fmt = FirstImageFormat(editor.document());
+    QVERIFY(fmt.isValid());
+    QCOMPARE(fmt.width(), 20.0); // 400 twips / 20
+    QCOMPARE(fmt.height(), 6.0);  // 120 twips / 20
+}
+
+void TestSemanticComparison::ImagePicSizeScaled() {
+    const QByteArray pngData = EncodeImage(255, 0, 0, "PNG");
+    const std::string hex = QString::fromLatin1(pngData.toHex().data()).toStdString();
+    Rte::RichTextEdit editor;
+    editor.Load("{\\rtf1\\ansi\\deff0{\\pict\\pngblip\\picw200\\pich100\\picscalex50\\picscaley50 " + hex + "}\\par}",
+                Rte::FormatMode::Rtf);
+    QTextImageFormat fmt = FirstImageFormat(editor.document());
+    QVERIFY(fmt.isValid());
+    QVERIFY(qAbs(fmt.width() - 200.0 * (96.0 / 72.0) * 0.5) < 0.01);
+    QVERIFY(qAbs(fmt.height() - 100.0 * (96.0 / 72.0) * 0.5) < 0.01);
+}
+
+void TestSemanticComparison::ImageGoalWinsOverPic() {
+    const QByteArray pngData = EncodeImage(255, 0, 0, "PNG");
+    const std::string hex = QString::fromLatin1(pngData.toHex().data()).toStdString();
+    Rte::RichTextEdit editor;
+    editor.Load("{\\rtf1\\ansi\\deff0{\\pict\\pngblip\\picw1000\\pich1000\\picwgoal400\\pichgoal200 " + hex + "}\\par}",
+                Rte::FormatMode::Rtf);
+    QTextImageFormat fmt = FirstImageFormat(editor.document());
+    QVERIFY(fmt.isValid());
+    QCOMPARE(fmt.width(), 20.0);
+    QCOMPARE(fmt.height(), 10.0);
+}
+
+void TestSemanticComparison::ExportImageGoalInTwips() {
+    const QByteArray pngData = EncodeImage(255, 0, 0, "PNG");
+    const std::string hex = QString::fromLatin1(pngData.toHex().data()).toStdString();
+    Rte::RichTextEdit editor;
+    editor.Load("{\\rtf1\\ansi\\deff0{\\pict\\pngblip\\picwgoal400\\pichgoal120 " + hex + "}\\par}",
+                Rte::FormatMode::Rtf);
+    const std::string saved = editor.Save(Rte::FormatMode::Rtf);
+    QVERIFY(saved.find("\\picwgoal400") != std::string::npos);
+    QVERIFY(saved.find("\\pichgoal120") != std::string::npos);
 }
 
 static int RunTest(int argc, char **argv) {
