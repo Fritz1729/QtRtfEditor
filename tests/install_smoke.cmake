@@ -35,10 +35,25 @@ endfunction()
 _run(${_consumer} --install "${QT_RTF_EDITOR_BINARY_DIR}"
         --prefix "${_prefix}" --config "${QT_RTF_EDITOR_CONFIG}")
 
-_run(${_consumer} -S "${QT_RTF_EDITOR_SOURCE_DIR}/tests/smoke_consumer"
+# Match the MSVC runtime library of the built library (root CMakeLists.txt
+# forces static CRT for static builds); otherwise the consumer defaults to
+# the dynamic CRT and linking fails with LNK2038.
+set(_consumer_args -S "${QT_RTF_EDITOR_SOURCE_DIR}/tests/smoke_consumer"
         -B "${_consumer_build}"
         -DCMAKE_BUILD_TYPE=${QT_RTF_EDITOR_CONFIG}
         -DQtRtfEditor_DIR=${_prefix}/lib/cmake/QtRtfEditor)
+if(CMAKE_HOST_WIN32)
+    set(_crt "MultiThreaded")
+    if(QT_RTF_EDITOR_CONFIG STREQUAL "Debug")
+        string(APPEND _crt "Debug")
+    endif()
+    if(QT_RTF_EDITOR_SHARED)
+        string(APPEND _crt "DLL")
+    endif()
+    list(APPEND _consumer_args -DCMAKE_MSVC_RUNTIME_LIBRARY=${_crt})
+endif()
+
+_run(${_consumer} ${_consumer_args})
 
 _run(${_consumer} --build "${_consumer_build}" --config "${QT_RTF_EDITOR_CONFIG}")
 
