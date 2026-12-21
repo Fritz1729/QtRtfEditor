@@ -60,14 +60,28 @@ _run(${_consumer} --build "${_consumer_build}" --config "${QT_RTF_EDITOR_CONFIG}
 set(_env "QT_QPA_PLATFORM=offscreen")
 
 if(CMAKE_HOST_WIN32)
-    set(_exe "${_consumer_build}/Release/smoke_consumer.exe")
-    # The consumer exe needs the installed library DLL next to it (and the
-    # Qt DLLs on PATH, as the CI Test step exports QTDIR/bin).
-    file(GLOB _prefix_dlls "${_prefix}/lib/*.dll")
+    set(_exe_dir "${_consumer_build}/${QT_RTF_EDITOR_CONFIG}")
+    set(_exe "${_exe_dir}/smoke_consumer.exe")
+    # The consumer exe needs the installed library DLL next to it. On
+    # Windows a shared library is a RUNTIME artifact, so install(TARGETS)
+    # puts the DLL in <prefix>/bin (default RUNTIME destination) while the
+    # import library goes to <prefix>/lib — search both.
+    file(GLOB _prefix_dlls "${_prefix}/bin/*.dll" "${_prefix}/lib/*.dll")
+    if(NOT _prefix_dlls MATCHES "QtRtfEditor")
+        message(FATAL_ERROR
+            "install-smoke: QtRtfEditor.dll not found under ${_prefix} "
+            "(searched bin/ and lib/)")
+    endif()
     foreach(_dll IN LISTS _prefix_dlls)
-        file(COPY "${_dll}" DESTINATION "${_consumer_build}/Release")
+        file(COPY "${_dll}" DESTINATION "${_exe_dir}")
     endforeach()
+    # Also place the Qt DLLs next to the exe so startup does not depend on
+    # the CI Test step having put $QTDIR/bin on PATH.
     if(DEFINED ENV{QTDIR} AND NOT "$ENV{QTDIR}" STREQUAL "")
+        file(GLOB _qt_dlls "$ENV{QTDIR}/bin/*.dll")
+        foreach(_dll IN LISTS _qt_dlls)
+            file(COPY "${_dll}" DESTINATION "${_exe_dir}")
+        endforeach()
         list(APPEND _env "PATH=$ENV{QTDIR}/bin\\;$ENV{PATH}")
     endif()
 else()
