@@ -12,7 +12,7 @@
 #include <QtTest>
 #include "RtfCompare.h"
 #include "RtfParser.h"
-#include "RichTextEdit.h"
+#include <RichTextEdit/RichTextEdit.h>
 
 using namespace Rte;
 

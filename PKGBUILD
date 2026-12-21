@@ -92,15 +92,24 @@ CMAKE
   # Library-specific CMakeLists.txt.
   cat > "${srcdir}/src/CMakeLists.txt" << 'CMAKE'
 # QtRtfEditor — CMakeLists.txt (Library)
+#
+# Two targets:
+#  - QtRtfEditorInternal: parser, import, export, types and conversions.
+#    Object library, never installed; its objects are merged into
+#    QtRtfEditor, and in-repo consumers (tests) link it directly.
+#  - QtRtfEditor: the installed public API, only RichTextEdit.
+#    Public headers are RichTextEdit.h and RteExport.h, installed under
+#    ${CMAKE_INSTALL_INCLUDEDIR}/RichTextEdit and included as
+#    <RichTextEdit/RichTextEdit.h>.
 
 set(_rte_lib_type STATIC)
 if(BUILD_SHARED_LIBS)
     set(_rte_lib_type SHARED)
 endif()
 
-add_library(QtRtfEditor ${_rte_lib_type}
-    RichTextEdit.h
-    RichTextEdit.cpp
+# --- Internal implementation (not installed) ---
+
+add_library(QtRtfEditorInternal OBJECT
     RtfExport.h
     RtfExport.cpp
     RtfTypes.h
@@ -119,18 +128,61 @@ add_library(QtRtfEditor ${_rte_lib_type}
     RtfInputReader.cpp
     RtfCharset.h
     RtfCharset.cpp
+    RtfControl.h
     RtfControl.cpp
     RtfImport.h
     RtfImport.cpp
+)
+
+add_library(QtRtfEditor::Internal ALIAS QtRtfEditorInternal)
+
+target_include_directories(QtRtfEditorInternal
+    PUBLIC
+        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}>
+)
+
+target_link_libraries(QtRtfEditorInternal
+    PUBLIC
+        Qt6::Widgets
+)
+
+set_target_properties(QtRtfEditorInternal PROPERTIES
+    POSITION_INDEPENDENT_CODE ON
+    CXX_VISIBILITY_PRESET hidden
+    VISIBILITY_INLINES_HIDDEN ON
+)
+
+# --- Public facade (installed) ---
+
+configure_file(
+    "${CMAKE_CURRENT_SOURCE_DIR}/RichTextEdit.h"
+    "${CMAKE_CURRENT_BINARY_DIR}/include/RichTextEdit/RichTextEdit.h"
+    COPYONLY
+)
+configure_file(
+    "${CMAKE_CURRENT_SOURCE_DIR}/RteExport.h"
+    "${CMAKE_CURRENT_BINARY_DIR}/include/RichTextEdit/RteExport.h"
+    COPYONLY
+)
+
+add_library(QtRtfEditor ${_rte_lib_type}
+    RichTextEdit.cpp
+    "${CMAKE_CURRENT_BINARY_DIR}/include/RichTextEdit/RichTextEdit.h"
+    "${CMAKE_CURRENT_BINARY_DIR}/include/RichTextEdit/RteExport.h"
+)
+
+# The generated header is a copy of src/RichTextEdit.h; moc only the
+# original (found via RichTextEdit.cpp's directory).
+set_source_files_properties(
+    "${CMAKE_CURRENT_BINARY_DIR}/include/RichTextEdit/RichTextEdit.h"
+    PROPERTIES SKIP_AUTOMOC ON
 )
 
 add_library(QtRtfEditor::QtRtfEditor ALIAS QtRtfEditor)
 
 target_include_directories(QtRtfEditor
     PUBLIC
-        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}>
-        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/..>
-        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/../include>
+        $<BUILD_INTERFACE:${CMAKE_CURRENT_BINARY_DIR}/include>
         $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
 )
 
@@ -139,9 +191,24 @@ target_link_libraries(QtRtfEditor
         Qt6::Widgets
 )
 
+# Merge the internal objects into the facade; linking the object library
+# would put it in the exported link interface. Internal include dirs are
+# still needed to compile RichTextEdit.cpp.
+target_include_directories(QtRtfEditor
+    PRIVATE
+        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}>
+)
+target_sources(QtRtfEditor PRIVATE $<TARGET_OBJECTS:QtRtfEditorInternal>)
+
 target_compile_definitions(QtRtfEditor
     PRIVATE RTE_BUILD_LIBRARY
 )
+
+if(NOT _rte_lib_type STREQUAL "SHARED")
+    target_compile_definitions(QtRtfEditor
+        INTERFACE RTE_STATIC
+    )
+endif()
 
 set_target_properties(QtRtfEditor PROPERTIES
     VERSION ${PROJECT_VERSION}
@@ -152,10 +219,10 @@ set_target_properties(QtRtfEditor PROPERTIES
 )
 
 # --- Installation ---
-include(GNUInstallDirs)
 
-file(GLOB PUBLIC_HEADERS "${CMAKE_CURRENT_SOURCE_DIR}/*.h")
-install(FILES ${PUBLIC_HEADERS}
+install(FILES
+    "${CMAKE_CURRENT_SOURCE_DIR}/RichTextEdit.h"
+    "${CMAKE_CURRENT_SOURCE_DIR}/RteExport.h"
     DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/RichTextEdit
 )
 

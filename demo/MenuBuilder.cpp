@@ -4,7 +4,7 @@
 #include <QMenuBar>
 #include <QInputDialog>
 #include <QMessageBox>
-#include <RichTextEdit.h>
+#include <RichTextEdit/RichTextEdit.h>
 #include <QApplication>
 #include <QStatusBar>
 

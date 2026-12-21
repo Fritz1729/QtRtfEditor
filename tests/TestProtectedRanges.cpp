@@ -1,4 +1,4 @@
-#include <RichTextEdit.h>
+#include <RichTextEdit/RichTextEdit.h>
 #include <QApplication>
 #include <QtTest>
 

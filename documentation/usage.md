@@ -34,7 +34,7 @@ target_link_libraries(MyTarget PRIVATE QtRtfEditor::QtRtfEditor)
 ## Example Code
 
 ```cpp
-#include <RichTextEdit.h>
+#include <RichTextEdit/RichTextEdit.h>
 
 Rte::RichTextEdit editor;
 

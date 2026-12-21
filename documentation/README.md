@@ -8,6 +8,8 @@ This documentation covers the architecture, API, and internals of QtRtfEditor.
 
 QtRtfEditor is a `QTextEdit` subclass with partial RTF support. It provides bidirectional RTF I/O with Delphi/TRichEdit compatibility, HTML support, and protected range functionality.
 
+Only `RichTextEdit` is public: it is the only header installed (as `RichTextEdit/RichTextEdit.h`). The parser, import, export, and type modules described below are internal implementation details, present only in the source tree.
+
 ## Document Navigation
 
 | Document | Topic |

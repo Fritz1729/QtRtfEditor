@@ -4,7 +4,7 @@
 
 #include <QMainWindow>
 #include <QFont>
-#include <RichTextEdit.h>
+#include <RichTextEdit/RichTextEdit.h>
 
 class ToolbarBuilder;
 class MenuBuilder;

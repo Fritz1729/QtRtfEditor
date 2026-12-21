@@ -6,7 +6,7 @@
 #include <QMenu>
 #include <QAction>
 #include <QIcon>
-#include <RichTextEdit.h>
+#include <RichTextEdit/RichTextEdit.h>
 
 ToolbarBuilder::ToolbarBuilder(QToolBar* toolbar, DemoWindow* pWindow)
     : _pToolbar(toolbar)

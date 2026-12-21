@@ -16,7 +16,7 @@ mkdir -p "$BUILD_DIR"
 
 # Copy PKGBUILD and patch repo_root and pkgver so prepare() can find
 # the source tree and use the project version from CMakeLists.txt.
-_pkgver=$(grep 'VERSION' "${SCRIPT_DIR}/CMakeLists.txt" | grep -v 'cmake_minimum_required' | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -n 1)
+_pkgver=$(grep 'VERSION' "${SCRIPT_DIR}/CMakeLists.txt" | grep -v 'cmake_minimum_required' | grep -oE '[0-9]+\.[0-9]+\.[0-9]+(\.[0-9]+)?' | head -n 1)
 sed -e "s|repo_root=\"\$(dirname \"\${BASH_SOURCE\[0\]}\")\"|repo_root='${SCRIPT_DIR}'|" \
     -e "/^pkgrel=/a pkgver=${_pkgver}" \
     "${SCRIPT_DIR}/PKGBUILD" > "${BUILD_DIR}/PKGBUILD"

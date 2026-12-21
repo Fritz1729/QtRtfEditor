@@ -3,7 +3,6 @@
 #include <cstdint>
 #include <string>
 
-#include "RteExport.h"
 #include "RtfTypes.h"
 #include "RtfParserTable.h"
 #include "RtfParserContext.h"
@@ -19,7 +18,7 @@ struct RtfControl;
  * Parse(), read the result. The parser is stateful and reusable: each Parse()
  * resets all internal state.
  */
-class RTE_EXPORT RtfParser {
+class RtfParser {
 public:
     /**
      * @brief Parse an RTF string into a structural representation.
