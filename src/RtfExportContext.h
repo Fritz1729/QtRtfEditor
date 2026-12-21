@@ -99,6 +99,9 @@ void CollectDocumentResources(const QTextDocument& document, const QFont& defaul
                               DocumentResources& res);
 void CollectTableCellColors(QTextFrame* frame, std::vector<QColor>& colorList);
 
+void EmitPictHeader(std::ostringstream& out, const QString& blipTag, qreal width, qreal height);
+std::string EmitImageAsPict(const QTextDocument& doc, const QString& name, qreal width, qreal height);
+
 void CollectAnchorRanges(const QTextBlock& block, std::vector<AnchorRange>& ranges,
                          std::map<std::size_t, std::size_t>& fragToRange);
 
