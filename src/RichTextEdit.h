@@ -24,6 +24,11 @@ enum class FormatMode { Rtf, Html };
  * Single-click on protected text emits the protectedRegionClicked
  * signal with the content of the clicked region, allowing the
  * embedding application to respond (e.g., navigate to a reference).
+ *
+ * Edits that would touch protected text are rejected at widget
+ * level: typing, Enter, cut and paste over or into a protected
+ * run are ignored, as is Backspace/Delete reaching into one.
+ * Inserting at the position just after a protected run is allowed.
  */
 class RTE_EXPORT RichTextEdit : public QTextEdit
 {
@@ -72,7 +77,8 @@ public:
      * @param end    End position (exclusive).
      *
      * Text in the range receives the \protect format property.
-     * The cursor will skip over this range.
+     * The cursor will skip over this range. The range is clamped
+     * to the document.
      */
     void SetProtection(std::size_t start, std::size_t end);
 
@@ -137,6 +143,15 @@ private:
     void ClampCursor(bool forward = true);
 
     bool RangeHasProtected(int start, int end) const;
+
+    /**
+     * @brief Whether an insertion at the cursor would touch protected text.
+     * @param cursor  Current text cursor.
+     * @return true if the selection contains protected text, or if the
+     *         cursor sits inside a protected run (a cursor just past a
+     *         run's end does not count).
+     */
+    bool EditWouldTouchProtected(const QTextCursor& cursor) const;
 
     int _codePage = 1252;
 };

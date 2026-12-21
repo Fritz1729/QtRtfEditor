@@ -1,5 +1,9 @@
 #include <RichTextEdit/RichTextEdit.h>
 #include <QApplication>
+#include <QClipboard>
+#include <QGuiApplication>
+#include <QTextBlock>
+#include <QTextLine>
 #include <QtTest>
 
 class TestProtectedRanges : public QObject {
@@ -15,6 +19,15 @@ private slots:
     void TestClampCursorArrowKeys();
     void TestClampCursorPaste();
     void TestProtectedRegionClicked();
+    void TestTypingOverProtectedSelection();
+    void TestTypingIntoProtectedPosition();
+    void TestEnterOverProtectedSelection();
+    void TestCutProtectedSelection();
+    void TestPasteOverProtectedSelection();
+    void TestPasteIntoProtectedPosition();
+    void TestCtrlVPasteIntoProtectedPosition();
+    void TestTypingAtProtectedRunEndAllowed();
+    void TestSetProtectionBeyondDocumentEnd();
 };
 
 void TestProtectedRanges::TestIsProtected() {
@@ -162,6 +175,9 @@ void TestProtectedRanges::TestProtectedRegionClicked() {
     ClickableRichTextEdit editor;
     editor.setPlainText("Hello World");
     editor.SetProtection(5, 11);
+    editor.resize(400, 100);
+    editor.show();
+    QTest::qWait(10);
 
     bool signalReceived = false;
     int receivedStart = -1, receivedEnd = -1;
@@ -176,18 +192,155 @@ void TestProtectedRanges::TestProtectedRegionClicked() {
             receivedText = text;
         });
 
-    // Position cursor in protected region and trigger mouse event
-    editor.TestClickAtPosition(8);
+    // Click midway between positions 8 and 9, inside protected "World"
+    QTextBlock block = editor.document()->findBlock(0);
+    QTextLine line = block.layout()->lineAt(0);
+    QVERIFY(line.isValid());
+    const int x = static_cast<int>((line.cursorToX(8) + line.cursorToX(9)) / 2.0);
+    const int y = static_cast<int>(line.y() + line.height() / 2.0);
+    QCOMPARE(editor.cursorForPosition(QPoint(x, y)).position(), 8);
+    QMouseEvent pressEvent(QEvent::MouseButtonPress,
+        QPointF(x, y), QPoint(x, y),
+        Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
+    editor.mousePressEvent(&pressEvent);
 
-    if (signalReceived) {
-        QCOMPARE(receivedStart, 5);
-        QCOMPARE(receivedEnd, 11);
-        QVERIFY(receivedText == "World" || receivedText == " World");
-    }
+    QVERIFY(signalReceived);
+    QCOMPARE(receivedStart, 5);
+    QCOMPARE(receivedEnd, 11);
+    QVERIFY(receivedText == "World" || receivedText == " World");
 
     // Cursor should be clamped out of protected region
     int finalPos = editor.textCursor().position();
     QVERIFY(!editor.IsProtected(static_cast<std::size_t>(finalPos)));
+}
+
+static void SelectRange(Rte::RichTextEdit& editor, int start, int end) {
+    QTextCursor cursor = editor.textCursor();
+    cursor.setPosition(start);
+    cursor.setPosition(end, QTextCursor::KeepAnchor);
+    editor.setTextCursor(cursor);
+}
+
+void TestProtectedRanges::TestTypingOverProtectedSelection() {
+    Rte::RichTextEdit editor;
+    editor.setPlainText("Hello World");
+    editor.SetProtection(5, 11);
+
+    SelectRange(editor, 3, 8);
+    QKeyEvent event(QKeyEvent::KeyPress, Qt::Key_X, Qt::NoModifier, QString("X"));
+    editor.keyPressEvent(&event);
+
+    QCOMPARE(editor.toPlainText(), QString("Hello World"));
+}
+
+void TestProtectedRanges::TestTypingIntoProtectedPosition() {
+    Rte::RichTextEdit editor;
+    editor.setPlainText("Hello World");
+    editor.SetProtection(5, 11);
+
+    QTextCursor cursor = editor.textCursor();
+    cursor.setPosition(7);
+    editor.setTextCursor(cursor);
+
+    QKeyEvent event(QKeyEvent::KeyPress, Qt::Key_X, Qt::NoModifier, QString("X"));
+    editor.keyPressEvent(&event);
+
+    QCOMPARE(editor.toPlainText(), QString("Hello World"));
+}
+
+void TestProtectedRanges::TestEnterOverProtectedSelection() {
+    Rte::RichTextEdit editor;
+    editor.setPlainText("Hello World");
+    editor.SetProtection(5, 11);
+
+    SelectRange(editor, 5, 11);
+    QKeyEvent event(QKeyEvent::KeyPress, Qt::Key_Return, Qt::NoModifier);
+    editor.keyPressEvent(&event);
+
+    QCOMPARE(editor.toPlainText(), QString("Hello World"));
+    QCOMPARE(editor.document()->blockCount(), 1);
+}
+
+void TestProtectedRanges::TestCutProtectedSelection() {
+    Rte::RichTextEdit editor;
+    editor.setPlainText("Hello World");
+    editor.SetProtection(5, 11);
+
+    SelectRange(editor, 5, 11);
+    QKeyEvent event(QKeyEvent::KeyPress, Qt::Key_X, Qt::ControlModifier);
+    editor.keyPressEvent(&event);
+
+    QCOMPARE(editor.toPlainText(), QString("Hello World"));
+}
+
+void TestProtectedRanges::TestPasteOverProtectedSelection() {
+    Rte::RichTextEdit editor;
+    editor.setPlainText("Hello World");
+    editor.SetProtection(5, 11);
+
+    SelectRange(editor, 5, 11);
+    QMimeData mimeData;
+    mimeData.setText("X");
+    editor.insertFromMimeData(&mimeData);
+
+    QCOMPARE(editor.toPlainText(), QString("Hello World"));
+}
+
+void TestProtectedRanges::TestPasteIntoProtectedPosition() {
+    Rte::RichTextEdit editor;
+    editor.setPlainText("Hello World");
+    editor.SetProtection(5, 11);
+
+    QTextCursor cursor = editor.textCursor();
+    cursor.setPosition(7);
+    editor.setTextCursor(cursor);
+
+    QMimeData mimeData;
+    mimeData.setText("X");
+    editor.insertFromMimeData(&mimeData);
+
+    QCOMPARE(editor.toPlainText(), QString("Hello World"));
+}
+
+void TestProtectedRanges::TestCtrlVPasteIntoProtectedPosition() {
+    Rte::RichTextEdit editor;
+    editor.setPlainText("Hello World");
+    editor.SetProtection(5, 11);
+
+    QTextCursor cursor = editor.textCursor();
+    cursor.setPosition(7);
+    editor.setTextCursor(cursor);
+
+    QGuiApplication::clipboard()->setText("X");
+    QKeyEvent event(QKeyEvent::KeyPress, Qt::Key_V, Qt::ControlModifier);
+    editor.keyPressEvent(&event);
+
+    QCOMPARE(editor.toPlainText(), QString("Hello World"));
+}
+
+void TestProtectedRanges::TestTypingAtProtectedRunEndAllowed() {
+    Rte::RichTextEdit editor;
+    editor.setPlainText("Hello World");
+    editor.SetProtection(0, 5);
+
+    QTextCursor cursor = editor.textCursor();
+    cursor.setPosition(5);
+    editor.setTextCursor(cursor);
+
+    QKeyEvent event(QKeyEvent::KeyPress, Qt::Key_X, Qt::NoModifier, QString("X"));
+    editor.keyPressEvent(&event);
+
+    QCOMPARE(editor.toPlainText(), QString("HelloX World"));
+}
+
+void TestProtectedRanges::TestSetProtectionBeyondDocumentEnd() {
+    Rte::RichTextEdit editor;
+    editor.setPlainText("ABC");
+
+    editor.SetProtection(0, 1000);
+
+    QVERIFY(editor.IsProtected(2));
+    QVERIFY(!editor.IsProtected(1000));
 }
 
 static int RunTest(int argc, char **argv) {

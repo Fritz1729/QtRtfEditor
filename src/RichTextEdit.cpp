@@ -46,11 +46,16 @@ std::string RichTextEdit::Save(FormatMode mode) const {
 }
 
 void RichTextEdit::SetProtection(std::size_t start, std::size_t end) {
-    if (start >= end) return;
+    // characterCount() includes the trailing paragraph break; clamp to
+    // the last real text position instead.
+    const int docLen = std::max(0, document()->characterCount() - 1);
+    const int clampedStart = static_cast<int>(std::min<std::size_t>(start, static_cast<std::size_t>(docLen)));
+    const int clampedEnd = static_cast<int>(std::min<std::size_t>(end, static_cast<std::size_t>(docLen)));
+    if (clampedStart >= clampedEnd) return;
 
     QTextCursor cursor(document());
-    cursor.setPosition(static_cast<int>(start));
-    cursor.setPosition(static_cast<int>(end), QTextCursor::KeepAnchor);
+    cursor.setPosition(clampedStart);
+    cursor.setPosition(clampedEnd, QTextCursor::KeepAnchor);
     QTextCharFormat fmt;
     fmt.setProperty(UserPropProtect, true);
     cursor.mergeCharFormat(fmt);
@@ -116,9 +121,35 @@ bool RichTextEdit::RangeHasProtected(int start, int end) const {
     return false;
 }
 
+bool RichTextEdit::EditWouldTouchProtected(const QTextCursor& cursor) const {
+    if (cursor.hasSelection()) {
+        return RangeHasProtected(cursor.selectionStart(), cursor.selectionEnd());
+    }
+    return IsProtected(static_cast<std::size_t>(cursor.position()));
+}
+
 void RichTextEdit::keyPressEvent(QKeyEvent* event) {
     QTextCursor cursor = textCursor();
     int pos = cursor.position();
+    const bool ctrl = (event->modifiers() & Qt::ControlModifier) != 0;
+
+    if (ctrl && event->key() == Qt::Key_X) {
+        if (cursor.hasSelection() && RangeHasProtected(cursor.selectionStart(), cursor.selectionEnd())) {
+            event->ignore();
+            return;
+        }
+    } else if (ctrl && event->key() == Qt::Key_V) {
+        if (EditWouldTouchProtected(cursor)) {
+            event->ignore();
+            return;
+        }
+    } else if (!event->text().isEmpty() || event->key() == Qt::Key_Return
+        || event->key() == Qt::Key_Enter || event->key() == Qt::Key_Tab) {
+        if (EditWouldTouchProtected(cursor)) {
+            event->ignore();
+            return;
+        }
+    }
 
     if (event->key() == Qt::Key_Backspace) {
         if (cursor.hasSelection() && RangeHasProtected(cursor.selectionStart(), cursor.selectionEnd())) {
@@ -176,6 +207,9 @@ void RichTextEdit::mousePressEvent(QMouseEvent* event) {
 }
 
 void RichTextEdit::insertFromMimeData(const QMimeData* source) {
+    if (EditWouldTouchProtected(textCursor())) {
+        return;
+    }
     ClampCursor();
     QTextEdit::insertFromMimeData(source);
     ClampCursor();

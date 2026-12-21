@@ -34,9 +34,9 @@ enum class FormatMode { Rtf, Html };
 
 | Method | Purpose |
 |--------|---------|
-| `keyPressEvent()` | Clamps cursor out of protected regions after key navigation |
+| `keyPressEvent()` | Rejects edits touching protected text (typing, Enter, cut, paste shortcuts, Backspace/Delete into a run); clamps cursor out of protected regions after key navigation |
 | `mousePressEvent()` | Detects single-click on protected text, emits signal |
-| `insertFromMimeData()` | Handles paste from clipboard with format detection |
+| `insertFromMimeData()` | Rejects paste into or over protected text |
 
 ## Signals
 
@@ -46,7 +46,7 @@ enum class FormatMode { Rtf, Html };
 
 ## Protected Range Mechanism
 
-Protected text uses the `UserPropProtect` user property (ID 1000) on `QTextCharFormat`. The cursor is clamped after every navigation event by `ClampCursor()`, which checks `RangeHasProtected()` and moves the cursor forward or backward past the protected run.
+Protected text uses the `UserPropProtect` user property (ID 1000) on `QTextCharFormat`. The cursor is clamped after every navigation event by `ClampCursor()`, which checks `RangeHasProtected()` and moves the cursor forward or backward past the protected run. Edits are gated before they reach `QTextEdit`: typing, Enter, cut and paste over or into a protected run are ignored, as is Backspace/Delete reaching into one. Inserting at the position just after a protected run is allowed. `cut()`/`paste()`/`undo()`/`redo()` called directly (not via keyboard) are not intercepted — they are not virtual in `QTextEdit`.
 
 ## Key Files
 
