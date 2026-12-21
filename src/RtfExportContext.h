@@ -8,6 +8,7 @@
 #include <QTextFrame>
 #include <QTextList>
 #include <QTextTableCellFormat>
+#include <QTextTable>
 
 #include <array>
 #include <cstddef>
@@ -144,5 +145,8 @@ struct BlockExportContext {
         out << "\n";
     }
 };
+
+void ExportTable(std::ostringstream& out, QTextTable* table,
+                 const std::vector<QColor>& colorList, BlockExportContext& exportCtx);
 
 } // namespace Rte
