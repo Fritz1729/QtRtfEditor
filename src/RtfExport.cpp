@@ -28,6 +28,7 @@
 #include <cstdint>
 
 #include <map>
+#include <ranges>
 #include <sstream>
 
 using namespace std;
@@ -400,7 +401,8 @@ struct BlockExportContext {
     const map<string, int>& fontMap;
     const vector<QColor>& colorList;
     const vector<QColor>& bgColorList;
-    const map<const QTextList*, int>& listMap;
+    // Collected lists in document order; a list's \listid is its index + 1.
+    const vector<pair<const QTextList*, RtfListStyle>>& lists;
     int defaultFontIdx;
     int defaultTabStopTwips;
     RtfRunFormat carriedOverFormat{};
@@ -451,10 +453,12 @@ void BlockExportContext::ExportBlock(const QTextBlock& block, bool isTableCell, 
     bool inListGroup = false;
     if (!isTableCell && block.textList()) {
         const QTextList* list = block.textList();
-        auto listIt = listMap.find(list);
-        if (listIt != listMap.end()) {
-            out << "{\\listid" << listIt->second << "\\listlevel0";
-            inListGroup = true;
+        for (size_t i = 0; i < lists.size(); ++i) {
+            if (lists[i].first == list) {
+                out << "{\\listid" << i + 1 << "\\listlevel0";
+                inListGroup = true;
+                break;
+            }
         }
     }
 
@@ -739,15 +743,13 @@ struct DocumentResources {
     map<string, int> fontMap;
     vector<QColor> colorList;
     vector<QColor> bgColorList;
-    map<const QTextList*, int> listMap;
-    map<const QTextList*, RtfListStyle> listStyleMap;
+    vector<pair<const QTextList*, RtfListStyle>> lists;
     int defaultFontIdx = 0;
 };
 
 // Pre-scan the document to collect the fonts, colors, and lists it uses.
 void CollectDocumentResources(const QTextDocument& document, const QFont& defaultFont,
                               DocumentResources& res) {
-    int listIdCounter = 1;
     int idx = 0;
     string defFamily = defaultFont.family().toStdString();
     res.fontMap[defFamily] = idx;
@@ -784,9 +786,8 @@ void CollectDocumentResources(const QTextDocument& document, const QFont& defaul
         // Collect lists
         if (block.textList()) {
             const QTextList* list = block.textList();
-            if (res.listMap.find(list) == res.listMap.end()) {
-                res.listMap[list] = listIdCounter++;
-                res.listStyleMap[list] = RtfListStyleFor(list->format().style());
+            if (!std::ranges::contains(std::views::keys(res.lists), list)) {
+                res.lists.emplace_back(list, RtfListStyleFor(list->format().style()));
             }
         }
 
@@ -949,12 +950,12 @@ string ExportRtf(const QTextDocument& document) {
         out << "}";
     }
 
-    if (!res.listMap.empty()) {
+    if (!res.lists.empty()) {
         out << "{\\listtable";
-        for (const auto& [list, id] : res.listMap) {
-            out << "\\list\\listid" << id
+        for (size_t i = 0; i < res.lists.size(); ++i) {
+            out << "\\list\\listid" << i + 1
                 << "\\listsimple1\\listlevel{\\levelnfc"
-                << static_cast<int>(RtfLevelNfcFor(res.listStyleMap[list])) << "}";
+                << static_cast<int>(RtfLevelNfcFor(res.lists[i].second)) << "}";
         }
         out << "}";
     }
@@ -1025,7 +1026,7 @@ string ExportRtf(const QTextDocument& document) {
 #pragma GCC diagnostic ignored "-Wmaybe-uninitialized"
 #endif
     BlockExportContext exportCtx{
-        out, document, defaultFont, res.fontMap, res.colorList, res.bgColorList, res.listMap,
+        out, document, defaultFont, res.fontMap, res.colorList, res.bgColorList, res.lists,
         res.defaultFontIdx, defaultTabStopTwips, {}, QTextBlockFormat{}, false, 0, true
     };
 #if defined(__GNUC__)
