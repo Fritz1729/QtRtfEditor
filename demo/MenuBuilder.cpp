@@ -92,6 +92,6 @@ void MenuBuilder::BuildHelpMenu(QMenu* pHelpMenu) {
             "  Special characters (accents, bullets,\n"
             "  dashes, smart quotes, NBSP)\n"
             "\n"
-            "License: Dual (LGPL-3.0+ / commercial)");
+            "License: Dual (LGPL-3.0+ / GPL-3.0+)");
     });
 }

@@ -1,7 +1,7 @@
 # QtRtfEditor — CMakeLists.txt (Root)
 #
 # QTextEdit subclass with partial RTF support.
-# LGPL-3.0-only.
+# Dual license: LGPL-3.0-or-later or GPL-3.0-or-later.
 
 cmake_minimum_required(VERSION 3.21)
 
@@ -57,8 +57,8 @@ endif()
 if(CMAKE_PROJECT_NAME STREQUAL PROJECT_NAME)
     install(FILES
         ${CMAKE_CURRENT_SOURCE_DIR}/LICENSE
-        ${CMAKE_CURRENT_SOURCE_DIR}/licenses/LGPL-3.0-only.txt
-        ${CMAKE_CURRENT_SOURCE_DIR}/licenses/GPL-3.0-only.txt
+        ${CMAKE_CURRENT_SOURCE_DIR}/licenses/LGPL-3.0.txt
+        ${CMAKE_CURRENT_SOURCE_DIR}/licenses/GPL-3.0.txt
         DESTINATION ${CMAKE_INSTALL_DATADIR}/licenses/${PROJECT_NAME}
     )
 endif()

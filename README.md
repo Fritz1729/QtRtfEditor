@@ -19,7 +19,7 @@ so Delphi applications can re-import the data correctly.
   skips over protected text, preventing any edit within it.
 - **Subclassing**: All critical methods are virtual,
   enabling application-specific extensions.
-- **Dual licensing**: LGPL-3.0-or-later or commercial license.
+- **Dual licensing**: LGPL-3.0-or-later or GPL-3.0-or-later.
 
 For detailed feature coverage, see [Documentation](documentation/README.md).
 For integration and usage examples, see [Usage Guide](documentation/usage.md).
