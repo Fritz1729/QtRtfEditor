@@ -61,6 +61,15 @@ set(_env "QT_QPA_PLATFORM=offscreen")
 
 if(CMAKE_HOST_WIN32)
     set(_exe "${_consumer_build}/Release/smoke_consumer.exe")
+    # The consumer exe needs the installed library DLL next to it (and the
+    # Qt DLLs on PATH, as the CI Test step exports QTDIR/bin).
+    file(GLOB _prefix_dlls "${_prefix}/lib/*.dll")
+    foreach(_dll IN LISTS _prefix_dlls)
+        file(COPY "${_dll}" DESTINATION "${_consumer_build}/Release")
+    endforeach()
+    if(DEFINED ENV{QTDIR} AND NOT "$ENV{QTDIR}" STREQUAL "")
+        list(APPEND _env "PATH=$ENV{QTDIR}/bin\\;$ENV{PATH}")
+    endif()
 else()
     set(_exe "${_consumer_build}/smoke_consumer")
 endif()
