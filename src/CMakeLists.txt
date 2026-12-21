@@ -19,6 +19,8 @@ endif()
 add_library(QtRtfEditorInternal OBJECT
     RtfExport.h
     RtfExport.cpp
+    RtfExportContext.h
+    RtfExportContext.cpp
     RtfTypes.h
     RtfQtConversions.h
     RtfParser.h

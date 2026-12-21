@@ -1,5 +1,6 @@
 #include "RtfExport.h"
 #include "RtfQtConversions.h"
+#include "RtfExportContext.h"
 
 #include <QTextDocument>
 #include <QTextBlock>
@@ -36,135 +37,6 @@ using namespace std;
 namespace Rte {
 
 namespace {
-
-using DoubleGetter = double (QTextTableCellFormat::*)() const;
-using BorderStyleGetter = QTextFrameFormat::BorderStyle (QTextTableCellFormat::*)() const;
-using BorderBrushGetter = QBrush (QTextTableCellFormat::*)() const;
-
-constexpr array<DoubleGetter, 4> kBorderWidthGetters = {{
-    &QTextTableCellFormat::leftBorder, &QTextTableCellFormat::topBorder,
-    &QTextTableCellFormat::rightBorder, &QTextTableCellFormat::bottomBorder,
-}};
-
-constexpr array<BorderStyleGetter, 4> kBorderStyleGetters = {{
-    &QTextTableCellFormat::leftBorderStyle, &QTextTableCellFormat::topBorderStyle,
-    &QTextTableCellFormat::rightBorderStyle, &QTextTableCellFormat::bottomBorderStyle,
-}};
-
-constexpr array<BorderBrushGetter, 4> kBorderBrushGetters = {{
-    &QTextTableCellFormat::leftBorderBrush, &QTextTableCellFormat::topBorderBrush,
-    &QTextTableCellFormat::rightBorderBrush, &QTextTableCellFormat::bottomBorderBrush,
-}};
-
-constexpr array<DoubleGetter, 4> kPaddingGetters = {{
-    &QTextTableCellFormat::leftPadding, &QTextTableCellFormat::topPadding,
-    &QTextTableCellFormat::rightPadding, &QTextTableCellFormat::bottomPadding,
-}};
-
-const char* UnderlineStyleTag(RtfUnderlineStyle style) {
-    switch (style) {
-        case RtfUnderlineStyle::NoUnderline:    return "";
-        case RtfUnderlineStyle::Single:         return "\\ul";
-        case RtfUnderlineStyle::Dash:           return "\\uldash";
-        case RtfUnderlineStyle::DotLine:        return "\\uld";
-        case RtfUnderlineStyle::DashDotLine:    return "\\uldashd";
-        case RtfUnderlineStyle::DashDotDotLine: return "\\uldashdd";
-        case RtfUnderlineStyle::Wave:           return "\\ulth";
-        case RtfUnderlineStyle::SpellCheck:     return "";
-        case RtfUnderlineStyle::Double:         return "\\uldb";
-        case RtfUnderlineStyle::Thick:          return "\\ulth";
-        case RtfUnderlineStyle::COUNT:
-        default: throw std::runtime_error("unknown RtfUnderlineStyle");
-    }
-}
-
-void WriteConditionalFormatOff(ostringstream& out, const RtfRunFormat& cur, const RtfRunFormat& lastEmitted, bool trailingSpace) {
-    const char* space = trailingSpace ? " " : "";
-    for (const RunFormatBoolField& field : kRunFormatBoolFields) {
-        if (!(cur.*field.member) && lastEmitted.*field.member)
-            out << field.offTag << space;
-    }
-    for (const RunFormatIntField& field : kRunFormatIntFields) {
-        if (field.member && field.offTag && cur.*field.member == 0 && lastEmitted.*field.member != 0)
-            out << field.offTag << space;
-    }
-    if (cur.underlineStyle == RtfUnderlineStyle::NoUnderline && lastEmitted.underlineStyle != RtfUnderlineStyle::NoUnderline)
-        out << "\\ul0" << space;
-    if (cur.capitalization == QFont::MixedCase && lastEmitted.capitalization == QFont::AllUppercase)
-        out << "\\caps0" << space;
-    if (cur.capitalization == QFont::MixedCase && lastEmitted.capitalization == QFont::SmallCaps)
-        out << "\\scaps0" << space;
-}
-
-bool IsFormatActive(const RtfRunFormat& fmt) {
-    return fmt.bold || fmt.italic || fmt.superscript || fmt.subscript ||
-        fmt.colorIndex > 0 || fmt.bgColorIndex > 0 ||
-        fmt.underlineStyle != RtfUnderlineStyle::NoUnderline || fmt.strikeOut ||
-        fmt.capitalization != QFont::MixedCase || fmt.kerning || fmt.protected_ ||
-        fmt.upOffset != 0 || fmt.dnOffset != 0 || fmt.langId != 0 ||
-        fmt.highlightIndex != 0 || fmt.ulColorIndex != 0;
-}
-
-bool WritePlainTextOff(ostringstream& out, const RtfRunFormat& fmt) {
-    if (IsFormatActive(fmt)) {
-        out << "\\plain ";
-        return true;
-    }
-    return false;
-}
-
-RtfUnderlineStyle EffectiveUnderlineStyle(const QTextCharFormat& fmt) {
-    int raw = fmt.property(UserPropUlStyle).toInt();
-    if (raw > static_cast<int>(RtfUnderlineStyle::SpellCheck))
-        return static_cast<RtfUnderlineStyle>(raw);
-    return RtfUlStyleFor(fmt.underlineStyle());
-}
-
-int FindColorIndex(const vector<QColor>& colorList, const QColor& color) {
-    for (int i = 0; i < static_cast<int>(colorList.size()); ++i) {
-        if (colorList[static_cast<size_t>(i)] == color) return i;
-    }
-    return -1;
-}
-
-string RtfEscape(const QString& text) {
-    string result;
-    result.reserve(static_cast<size_t>(text.size()) * 2);
-
-    for (const QChar& ch : text) {
-        ushort code = ch.unicode();
-        if (code == '\\') {
-            result += "\\\\";
-        } else if (code == '{') {
-            result += "\\{";
-        } else if (code == '}') {
-            result += "\\}";
-        } else if (code == '\t') {
-            result += "\\tab ";
-        } else if (code > 127) {
-            int val = static_cast<int>(code);
-            result += QString("\\u%1%2").arg(val).arg('?').toStdString();
-        } else if (code < 0x20 || code == 0x7F) {
-            result += QString("\\'%1").arg(code, 2, 16, QChar('0')).toStdString();
-        } else {
-            result += static_cast<char>(code);
-        }
-    }
-    return result;
-}
-
-string AlignmentToRtf(Qt::Alignment alignment) {
-    if (alignment & Qt::AlignRight) return "\\qr";
-    if (alignment & Qt::AlignHCenter) return "\\qc";
-    if (alignment & Qt::AlignJustify) return "\\qj";
-    return "";
-}
-
-void EmitColorEntry(std::ostream& out, const QColor& color) {
-    out << "\\red" << color.red()
-        << "\\green" << color.green()
-        << "\\blue" << color.blue() << ";";
-}
 
 void EmitPictHeader(ostringstream& out, const QString& blipTag, qreal width, qreal height) {
     out << "{\\pict\\" << blipTag.toStdString() << " ";
@@ -233,138 +105,215 @@ string EmitImageAsPict(const QTextDocument& doc, const QString& name,
     return out.str();
 }
 
-void EmitTwipsTag(ostringstream& out, double val, const char* tag) {
-    if (val != 0) {
-        int twips = PointsToTwips(val);
-        out << "\\" << tag << twips;
-    }
-}
-
-void EmitParaFormatting(ostringstream& out, const QTextBlockFormat& blockFmt) {
-    out << AlignmentToRtf(blockFmt.alignment());
-    EmitTwipsTag(out, blockFmt.leftMargin(), "li");
-    EmitTwipsTag(out, blockFmt.indent(), "fi");
-    EmitTwipsTag(out, blockFmt.rightMargin(), "ri");
-    EmitTwipsTag(out, blockFmt.topMargin(), "sb");
-    EmitTwipsTag(out, blockFmt.bottomMargin(), "sa");
-    int lhType = blockFmt.lineHeightType();
-    if (lhType == QTextBlockFormat::FixedHeight) {
-        double lhVal = blockFmt.lineHeight();
-        int lhTwips = PointsToTwips(lhVal);
-        if (lhTwips > 0) {
-            int slMult = blockFmt.property(UserPropSlMult).toInt();
-            if (slMult <= 0) slMult = 1;
-            out << "\\sl" << lhTwips;
-            out << "\\slmult" << slMult;
-        }
-    }
-    const QList<QTextOption::Tab> tabs = blockFmt.tabPositions();
-    for (const QTextOption::Tab& tab : tabs) {
-        const int twips = PointsToTwips(tab.position);
-        switch (tab.type) {
-        case QTextOption::LeftTab:
-            out << "\\tx" << twips;
-            break;
-        case QTextOption::RightTab:
-            out << "\\tqr\\tx" << twips;
-            break;
-        case QTextOption::CenterTab:
-            out << "\\tqc\\tx" << twips;
-            break;
-        case QTextOption::DelimiterTab:
-        default:
-            out << "\\tx" << twips;
-            break;
+void CollectTableCellColors(QTextFrame* frame, vector<QColor>& colorList) {
+    for (QTextFrame::iterator it = frame->begin(); it != frame->end(); ++it) {
+        QTextTable* table = qobject_cast<QTextTable*>(it.currentFrame());
+        if (!table) continue;
+        for (int r = 0; r < table->rows(); ++r) {
+            for (int c = 0; c < table->columns(); ++c) {
+                QTextTableCell cell = table->cellAt(r, c);
+                if (!cell.isValid()) continue;
+                QColor shading = ParseRgbString(cell.format().property(UserPropCellShading).toString());
+                if (shading.isValid()) CollectColor(shading, colorList);
+                QTextTableCellFormat cf(cell.format().toTableCellFormat());
+                for (TableSide side : kTableSides) {
+                    CollectBorderColor((cf.*(kBorderBrushGetters.at(side)))(), colorList);
+                }
+            }
         }
     }
 }
 
-bool NeedsParaReset(const QTextBlockFormat& last, const QTextBlockFormat& blockFmt) {
-    return blockFmt.alignment() != last.alignment() ||
-        blockFmt.leftMargin() != last.leftMargin() ||
-        blockFmt.rightMargin() != last.rightMargin() ||
-        blockFmt.topMargin() != last.topMargin() ||
-        blockFmt.bottomMargin() != last.bottomMargin() ||
-        blockFmt.indent() != last.indent() ||
-        blockFmt.lineHeightType() != last.lineHeightType() ||
-        blockFmt.lineHeight() != last.lineHeight();
-}
+// Resources collected from a pre-scan of the document, shared by the
 
-void EmitParaFormattingIfNeeded(ostringstream& out, const QTextBlockFormat& blockFmt,
-    QTextBlockFormat& lastParaFmt, bool& lastParaFmtSet) {
-    bool hasParaFormatting = blockFmt.alignment() != Qt::AlignLeft ||
-        blockFmt.leftMargin() != 0 || blockFmt.indent() != 0 ||
-        blockFmt.rightMargin() != 0 || blockFmt.topMargin() != 0 ||
-        blockFmt.bottomMargin() != 0 ||
-        blockFmt.lineHeightType() == QTextBlockFormat::FixedHeight ||
-        !blockFmt.tabPositions().isEmpty();
-    bool reset = lastParaFmtSet && NeedsParaReset(lastParaFmt, blockFmt);
-    if (hasParaFormatting || reset) {
-        out << "\\pard ";
-        if (hasParaFormatting) EmitParaFormatting(out, blockFmt);
-    }
-    lastParaFmt = blockFmt;
-    lastParaFmtSet = true;
-}
-
-struct CellBorderInfo {
-    double width = 0;
-    QTextFrameFormat::BorderStyle style = QTextFrameFormat::BorderStyle_None;
-    int colorIdx = 0;
-    bool operator==(const CellBorderInfo&) const = default;
+// header (fonttbl/colortbl/listtable) and content emission.
+struct DocumentResources {
+    map<string, int> fontMap;
+    vector<QColor> colorList;
+    vector<QColor> bgColorList;
+    vector<pair<const QTextList*, RtfListStyle>> lists;
+    int defaultFontIdx = 0;
 };
 
-void CollectColor(const QColor& col, vector<QColor>& list) {
-    if (col.isValid() && col.alpha() == 255 && FindColorIndex(list, col) < 0)
-        list.push_back(col);
-}
+// Pre-scan the document to collect the fonts, colors, and lists it uses.
+void CollectDocumentResources(const QTextDocument& document, const QFont& defaultFont,
+                              DocumentResources& res) {
+    int idx = 0;
+    string defFamily = defaultFont.family().toStdString();
+    res.fontMap[defFamily] = idx;
+    res.defaultFontIdx = idx;
 
-int LookupColorIndex(const QColor& col, const vector<QColor>& list) {
-    if (!col.isValid() || col.alpha() != 255) return 0;
-    return FindColorIndex(list, col) + 1;
-}
+    struct ResourceCollector {
+        DocumentResources& res;
+        int& idx;
 
-void CollectBorderColor(const QBrush& brush, vector<QColor>& colorList) {
-    if (brush.style() != Qt::NoBrush && brush.color().isValid()) {
-        QColor col = brush.color();
-        if (col.alpha() == 255 &&
-            !(col.red() == 0 && col.green() == 0 && col.blue() == 0))
-            CollectColor(col, colorList);
+        void AddFont(const QString& family) {
+            if (family.isEmpty()) return;
+            const string key = family.toStdString();
+            if (res.fontMap.find(key) == res.fontMap.end())
+                res.fontMap[key] = ++idx;
+        }
+
+        // Collects the font family and colors a character format contributes.
+        void CollectFormatResources(const QTextCharFormat& cf) {
+            const QStringList fFams = cf.fontFamilies().toStringList();
+            if (!fFams.isEmpty()) AddFont(fFams.first());
+            const QColor fg = cf.foreground().color();
+            if (!(fg.red() == 0 && fg.green() == 0 && fg.blue() == 0))
+                CollectColor(fg, res.colorList);
+            const QBrush bgBrush = cf.background();
+            if (bgBrush.style() != Qt::NoBrush)
+                CollectColor(bgBrush.color(), res.bgColorList);
+            const QColor ulCol = ParseRgbString(cf.property(UserPropUlColorIndex).toString());
+            if (ulCol.isValid())
+                CollectColor(ulCol, res.colorList);
+        }
+    } collector{res, idx};
+
+    for (QTextBlock block = document.begin(); block.isValid(); block = block.next()) {
+        // Collect lists
+        if (block.textList()) {
+            const QTextList* list = block.textList();
+            if (!std::ranges::contains(std::views::keys(res.lists), list)) {
+                res.lists.emplace_back(list, RtfListStyleFor(list->format().style()));
+            }
+        }
+
+        QTextBlock::iterator it = block.begin();
+        while (it != block.end()) {
+            QTextFragment frag = it.fragment();
+            if (!frag.isValid()) { it++; continue; }
+            collector.CollectFormatResources(frag.charFormat());
+            it++;
+        }
+
+        // Collect fonts/colors from pntext content (not in document fragments):
+        // the marker's own font, plus the opening format's font and colors.
+        collector.AddFont(block.blockFormat().property(UserPropBlockPntextFontFamily).toString());
+        QVariant pntextCfVar = block.blockFormat().property(UserPropBlockPntextCharFormat);
+        if (pntextCfVar.isValid() && pntextCfVar.canConvert<QTextCharFormat>())
+            collector.CollectFormatResources(pntextCfVar.value<QTextCharFormat>());
     }
 }
 
-CellBorderInfo ReadCellBorder(const QTextTableCellFormat& cf, const vector<QColor>& colorList, TableSide side) {
-    CellBorderInfo bi{};
-    bi.width = (cf.*(kBorderWidthGetters.at(side)))();
-    bi.style = (cf.*(kBorderStyleGetters.at(side)))();
-    const QBrush& brush = (cf.*(kBorderBrushGetters.at(side)))();
-    if (brush.style() != Qt::NoBrush)
-        bi.colorIdx = FindColorIndex(colorList, brush.color()) + 1;
-    return bi;
+void ExportTable(ostringstream& out, QTextTable* table, const vector<QColor>& colorList,
+                 BlockExportContext& exportCtx) {
+    QTextTableFormat tableFmt = table->format();
+    QVector<QTextLength> constraints = tableFmt.columnWidthConstraints();
+    int colCount = table->columns();
+    int rowCount = table->rows();
+
+    // Compute cumulative \cellx positions
+    vector<int> cellxPositions;
+    int cumulative = 0;
+    for (int c = 0; c < colCount; ++c) {
+        double width = constraints[c].value(QTextLength::FixedLength);
+        int widthTwips = PointsToTwips(width);
+        cumulative += widthTwips;
+        cellxPositions.push_back(cumulative);
+    }
+
+    for (int r = 0; r < rowCount; ++r) {
+        out << "{\\trowd ";
+        for (int pos : cellxPositions) {
+            out << "\\cellx" << pos;
+        }
+
+        // Table alignment (only on first row)
+        if (r == 0) {
+            Qt::Alignment tAlign = tableFmt.alignment();
+            if (tAlign & Qt::AlignHCenter) out << "\\trqc";
+            else if (tAlign & Qt::AlignRight) out << "\\trqr";
+            else out << "\\trql";
+        }
+
+        out << "\n";
+
+        // Pre-read all cell border info for this row to detect uniform sides
+        vector<array<CellBorderInfo, 4>> rowCellBorders(
+            static_cast<size_t>(colCount));
+
+        for (int c = 0; c < colCount; ++c) {
+            QTextTableCell cell = table->cellAt(r, c);
+            if (cell.isValid()) {
+                QTextTableCellFormat cf(cell.format().toTableCellFormat());
+                for (TableSide side : kTableSides) {
+                    rowCellBorders[static_cast<size_t>(c)][side] =
+                        ReadCellBorder(cf, colorList, side);
+                }
+            }
+        }
+
+        // Determine which sides have uniform borders across all cells
+        bool uniformSide[4] = {true, true, true, true};
+        CellBorderInfo uniformBorder[4]{};
+        for (TableSide side : kTableSides) {
+            uniformBorder[side] = rowCellBorders[0][side];
+            for (int c = 1; c < colCount; ++c) {
+                if (rowCellBorders[static_cast<size_t>(c)][side] !=
+                    uniformBorder[side]) {
+                    uniformSide[side] = false;
+                    break;
+                }
+            }
+            // Not uniform if no border (we don't emit \trbrdrl\brdrn)
+            if (uniformBorder[side].width <= 0.0) uniformSide[side] = false;
+        }
+
+        // Emit row-level borders for uniform sides
+        for (TableSide side : kTableSides) {
+            if (uniformSide[side]) EmitBorderSide(out, kRowBorderSideTags.at(side), uniformBorder[side].width, uniformBorder[side].style, uniformBorder[side].colorIdx);
+        }
+
+        for (int c = 0; c < colCount; ++c) {
+            QTextTableCell cell = table->cellAt(r, c);
+            if (!cell.isValid()) {
+                out << "\\intbl \\cell";
+                continue;
+            }
+
+            QTextTableCellFormat cf(cell.format().toTableCellFormat());
+
+            // Emit cell shading (stored as property — Qt has no cell background API)
+            QColor shading = ParseRgbString(cell.format().property(UserPropCellShading).toString());
+            int shadingIdx = LookupColorIndex(shading, colorList);
+            if (shadingIdx > 0) out << "\\clshdn" << shadingIdx << ' ';
+
+            // Emit cell padding
+            for (TableSide side : kTableSides) {
+                EmitTwipsTag(out, (cf.*(kPaddingGetters.at(side)))(), kCellPaddingTags.at(side));
+            }
+
+            // Emit cell borders (skip sides that are emitted as row borders)
+            for (TableSide side : kTableSides) {
+                if (uniformSide[side]) continue;
+                CellBorderInfo& bi = rowCellBorders[static_cast<size_t>(c)][side];
+                EmitBorderSide(out, kCellBorderSideTags.at(side), bi.width, bi.style, bi.colorIdx);
+            }
+
+            // Iterate over blocks within the cell
+            QTextBlock cellBlock = cell.firstCursorPosition().block();
+            int cellEndPos = cell.lastPosition();
+            bool first = true;
+            while (cellBlock.isValid() && cellBlock.position() < cellEndPos) {
+                if (!cellBlock.text().isEmpty()) {
+                    if (first) {
+                        out << "\\intbl";
+                        first = false;
+                    }
+                    exportCtx.ExportBlock(cellBlock, true);
+                }
+                cellBlock = cellBlock.next();
+            }
+            if (first) out << "\\intbl";
+            out << "\\cell";
+        }
+        out << "\\row}";
+    }
 }
 
-void EmitBorderSpec(ostringstream& out, double width, QTextFrameFormat::BorderStyle style, int colorIdx) {
-    int halfPts = PointsToHalfPoints(width);
-    const BorderStyle rtfStyle = RtfBorderStyleFor(style);
-    if (rtfStyle == BorderStyle::None) return;
-    out << (rtfStyle == BorderStyle::Solid ? "\\brdrs" : "\\brdrd");
-    out << "\\brdrw" << halfPts;
-    if (colorIdx > 0) out << "\\brdrcf" << colorIdx;
-}
+} // namespace
 
-void EmitBorderSide(ostringstream& out, const char* sideTag, double width, QTextFrameFormat::BorderStyle style, int colorIdx) {
-    if (width <= 0.0) return;
-    out << sideTag;
-    EmitBorderSpec(out, width, style, colorIdx);
-}
-
-struct AnchorRange {
-    size_t fragIdxStart;
-    size_t fragIdxEnd; // inclusive
-    string url;
-};
-
-// Pre-scan a block's fragments to find consecutive anchor runs.
 void CollectAnchorRanges(const QTextBlock& block, vector<AnchorRange>& ranges,
                          map<size_t, size_t>& fragToRange) {
     QTextBlock::iterator scanIt = block.begin();
@@ -393,46 +342,6 @@ void CollectAnchorRanges(const QTextBlock& block, vector<AnchorRange>& ranges,
         }
     }
 }
-
-struct BlockExportContext {
-    ostringstream& out;
-    const QTextDocument& document;
-    const QFont& defaultFont;
-    const map<string, int>& fontMap;
-    const vector<QColor>& colorList;
-    const vector<QColor>& bgColorList;
-    // Collected lists in document order; a list's \listid is its index + 1.
-    const vector<pair<const QTextList*, RtfListStyle>>& lists;
-    int defaultFontIdx;
-    int defaultTabStopTwips;
-    RtfRunFormat carriedOverFormat{};
-    QTextBlockFormat lastParaFmt{};
-    bool lastParaFmtSet = false;
-    int deffDeftabGroupDepth = 0;
-    bool firstBlock = true;
-
-    void ExportBlock(const QTextBlock& block, bool isTableCell, bool justAfterTable = false);
-
-    void EmitTextRuns(const QTextBlock& block, const vector<AnchorRange>& anchorRanges,
-                      const map<size_t, size_t>& fragToAnchorRange, bool inListGroup,
-                      const RtfRunFormat& initialLastEmitted);
-
-    // Convert a QTextCharFormat to the RtfRunFormat this export emits,
-    // resolving font/color indices against this document's tables.
-    RtfRunFormat CharFormatToRtfRunFormat(const QTextCharFormat& charFmt) const;
-
-    // Emit the tags that transition lastEmitted to cur (turn-offs then
-    // turn-ons) and update lastEmitted to cur.
-    void EmitFormatDelta(const RtfRunFormat& cur, RtfRunFormat& lastEmitted, bool firstRun);
-
-    void CloseBlockGroups(bool plain, bool inListGroup) {
-        if (plain) out << "\\plain";
-        out << "\\par" << string(static_cast<size_t>(deffDeftabGroupDepth), '}');
-        deffDeftabGroupDepth = 0;
-        if (inListGroup) out << '}';
-        out << "\n";
-    }
-};
 
 void BlockExportContext::ExportBlock(const QTextBlock& block, bool isTableCell, bool justAfterTable) {
     bool hasPntext = !block.blockFormat().property(UserPropBlockPntextRtf).toString().isEmpty();
@@ -717,214 +626,6 @@ void BlockExportContext::EmitTextRuns(const QTextBlock& block,
 }
 
 // Collect colors used by table cells (shading + border brushes) so they are
-// assigned \colortbl indices before the color table is emitted
-void CollectTableCellColors(QTextFrame* frame, vector<QColor>& colorList) {
-    for (QTextFrame::iterator it = frame->begin(); it != frame->end(); ++it) {
-        QTextTable* table = qobject_cast<QTextTable*>(it.currentFrame());
-        if (!table) continue;
-        for (int r = 0; r < table->rows(); ++r) {
-            for (int c = 0; c < table->columns(); ++c) {
-                QTextTableCell cell = table->cellAt(r, c);
-                if (!cell.isValid()) continue;
-                QColor shading = ParseRgbString(cell.format().property(UserPropCellShading).toString());
-                if (shading.isValid()) CollectColor(shading, colorList);
-                QTextTableCellFormat cf(cell.format().toTableCellFormat());
-                for (TableSide side : kTableSides) {
-                    CollectBorderColor((cf.*(kBorderBrushGetters.at(side)))(), colorList);
-                }
-            }
-        }
-    }
-}
-
-// Resources collected from a pre-scan of the document, shared by the
-// header (fonttbl/colortbl/listtable) and content emission.
-struct DocumentResources {
-    map<string, int> fontMap;
-    vector<QColor> colorList;
-    vector<QColor> bgColorList;
-    vector<pair<const QTextList*, RtfListStyle>> lists;
-    int defaultFontIdx = 0;
-};
-
-// Pre-scan the document to collect the fonts, colors, and lists it uses.
-void CollectDocumentResources(const QTextDocument& document, const QFont& defaultFont,
-                              DocumentResources& res) {
-    int idx = 0;
-    string defFamily = defaultFont.family().toStdString();
-    res.fontMap[defFamily] = idx;
-    res.defaultFontIdx = idx;
-
-    struct ResourceCollector {
-        DocumentResources& res;
-        int& idx;
-
-        void AddFont(const QString& family) {
-            if (family.isEmpty()) return;
-            const string key = family.toStdString();
-            if (res.fontMap.find(key) == res.fontMap.end())
-                res.fontMap[key] = ++idx;
-        }
-
-        // Collects the font family and colors a character format contributes.
-        void CollectFormatResources(const QTextCharFormat& cf) {
-            const QStringList fFams = cf.fontFamilies().toStringList();
-            if (!fFams.isEmpty()) AddFont(fFams.first());
-            const QColor fg = cf.foreground().color();
-            if (!(fg.red() == 0 && fg.green() == 0 && fg.blue() == 0))
-                CollectColor(fg, res.colorList);
-            const QBrush bgBrush = cf.background();
-            if (bgBrush.style() != Qt::NoBrush)
-                CollectColor(bgBrush.color(), res.bgColorList);
-            const QColor ulCol = ParseRgbString(cf.property(UserPropUlColorIndex).toString());
-            if (ulCol.isValid())
-                CollectColor(ulCol, res.colorList);
-        }
-    } collector{res, idx};
-
-    for (QTextBlock block = document.begin(); block.isValid(); block = block.next()) {
-        // Collect lists
-        if (block.textList()) {
-            const QTextList* list = block.textList();
-            if (!std::ranges::contains(std::views::keys(res.lists), list)) {
-                res.lists.emplace_back(list, RtfListStyleFor(list->format().style()));
-            }
-        }
-
-        QTextBlock::iterator it = block.begin();
-        while (it != block.end()) {
-            QTextFragment frag = it.fragment();
-            if (!frag.isValid()) { it++; continue; }
-            collector.CollectFormatResources(frag.charFormat());
-            it++;
-        }
-
-        // Collect fonts/colors from pntext content (not in document fragments):
-        // the marker's own font, plus the opening format's font and colors.
-        collector.AddFont(block.blockFormat().property(UserPropBlockPntextFontFamily).toString());
-        QVariant pntextCfVar = block.blockFormat().property(UserPropBlockPntextCharFormat);
-        if (pntextCfVar.isValid() && pntextCfVar.canConvert<QTextCharFormat>())
-            collector.CollectFormatResources(pntextCfVar.value<QTextCharFormat>());
-    }
-}
-
-void ExportTable(ostringstream& out, QTextTable* table, const vector<QColor>& colorList,
-                 BlockExportContext& exportCtx) {
-    QTextTableFormat tableFmt = table->format();
-    QVector<QTextLength> constraints = tableFmt.columnWidthConstraints();
-    int colCount = table->columns();
-    int rowCount = table->rows();
-
-    // Compute cumulative \cellx positions
-    vector<int> cellxPositions;
-    int cumulative = 0;
-    for (int c = 0; c < colCount; ++c) {
-        double width = constraints[c].value(QTextLength::FixedLength);
-        int widthTwips = PointsToTwips(width);
-        cumulative += widthTwips;
-        cellxPositions.push_back(cumulative);
-    }
-
-    for (int r = 0; r < rowCount; ++r) {
-        out << "{\\trowd ";
-        for (int pos : cellxPositions) {
-            out << "\\cellx" << pos;
-        }
-
-        // Table alignment (only on first row)
-        if (r == 0) {
-            Qt::Alignment tAlign = tableFmt.alignment();
-            if (tAlign & Qt::AlignHCenter) out << "\\trqc";
-            else if (tAlign & Qt::AlignRight) out << "\\trqr";
-            else out << "\\trql";
-        }
-
-        out << "\n";
-
-        // Pre-read all cell border info for this row to detect uniform sides
-        vector<array<CellBorderInfo, 4>> rowCellBorders(
-            static_cast<size_t>(colCount));
-
-        for (int c = 0; c < colCount; ++c) {
-            QTextTableCell cell = table->cellAt(r, c);
-            if (cell.isValid()) {
-                QTextTableCellFormat cf(cell.format().toTableCellFormat());
-                for (TableSide side : kTableSides) {
-                    rowCellBorders[static_cast<size_t>(c)][side] =
-                        ReadCellBorder(cf, colorList, side);
-                }
-            }
-        }
-
-        // Determine which sides have uniform borders across all cells
-        bool uniformSide[4] = {true, true, true, true};
-        CellBorderInfo uniformBorder[4]{};
-        for (TableSide side : kTableSides) {
-            uniformBorder[side] = rowCellBorders[0][side];
-            for (int c = 1; c < colCount; ++c) {
-                if (rowCellBorders[static_cast<size_t>(c)][side] !=
-                    uniformBorder[side]) {
-                    uniformSide[side] = false;
-                    break;
-                }
-            }
-            // Not uniform if no border (we don't emit \trbrdrl\brdrn)
-            if (uniformBorder[side].width <= 0.0) uniformSide[side] = false;
-        }
-
-        // Emit row-level borders for uniform sides
-        for (TableSide side : kTableSides) {
-            if (uniformSide[side]) EmitBorderSide(out, kRowBorderSideTags.at(side), uniformBorder[side].width, uniformBorder[side].style, uniformBorder[side].colorIdx);
-        }
-
-        for (int c = 0; c < colCount; ++c) {
-            QTextTableCell cell = table->cellAt(r, c);
-            if (!cell.isValid()) {
-                out << "\\intbl \\cell";
-                continue;
-            }
-
-            QTextTableCellFormat cf(cell.format().toTableCellFormat());
-
-            // Emit cell shading (stored as property — Qt has no cell background API)
-            QColor shading = ParseRgbString(cell.format().property(UserPropCellShading).toString());
-            int shadingIdx = LookupColorIndex(shading, colorList);
-            if (shadingIdx > 0) out << "\\clshdn" << shadingIdx << ' ';
-
-            // Emit cell padding
-            for (TableSide side : kTableSides) {
-                EmitTwipsTag(out, (cf.*(kPaddingGetters.at(side)))(), kCellPaddingTags.at(side));
-            }
-
-            // Emit cell borders (skip sides that are emitted as row borders)
-            for (TableSide side : kTableSides) {
-                if (uniformSide[side]) continue;
-                CellBorderInfo& bi = rowCellBorders[static_cast<size_t>(c)][side];
-                EmitBorderSide(out, kCellBorderSideTags.at(side), bi.width, bi.style, bi.colorIdx);
-            }
-
-            // Iterate over blocks within the cell
-            QTextBlock cellBlock = cell.firstCursorPosition().block();
-            int cellEndPos = cell.lastPosition();
-            bool first = true;
-            while (cellBlock.isValid() && cellBlock.position() < cellEndPos) {
-                if (!cellBlock.text().isEmpty()) {
-                    if (first) {
-                        out << "\\intbl";
-                        first = false;
-                    }
-                    exportCtx.ExportBlock(cellBlock, true);
-                }
-                cellBlock = cellBlock.next();
-            }
-            if (first) out << "\\intbl";
-            out << "\\cell";
-        }
-        out << "\\row}";
-    }
-}
-
-} // namespace
 
 string ExportRtf(const QTextDocument& document) {
     ostringstream out;
