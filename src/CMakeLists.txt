@@ -24,6 +24,7 @@ add_library(QtRtfEditorInternal OBJECT
     RtfExportResources.cpp
     RtfExportImages.cpp
     RtfExportTables.cpp
+    RtfExportBlocks.cpp
     RtfTypes.h
     RtfQtConversions.h
     RtfParser.h
