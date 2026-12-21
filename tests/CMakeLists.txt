@@ -60,3 +60,15 @@ add_test(NAME install_smoke
         -P ${CMAKE_CURRENT_SOURCE_DIR}/install_smoke.cmake
 )
 set_tests_properties(install_smoke PROPERTIES TIMEOUT 300)
+
+# ── fuzz_parse: libFuzzer target for RtfParser (Clang only) ──
+
+option(BUILD_FUZZING "Build the libFuzzer target" OFF)
+if(BUILD_FUZZING)
+    add_executable(fuzz_parse fuzz_parse.cpp)
+    target_link_libraries(fuzz_parse PRIVATE QtRtfEditor::Internal)
+    target_compile_options(fuzz_parse PRIVATE
+        -fsanitize=fuzzer,address,undefined -fno-sanitize-recover=all)
+    target_link_options(fuzz_parse PRIVATE
+        -fsanitize=fuzzer,address,undefined -fno-sanitize-recover=all)
+endif()

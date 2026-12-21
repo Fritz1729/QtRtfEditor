@@ -47,3 +47,63 @@ jobs:
             export PATH="$QTDIR/bin:$PATH"
           fi
           ctest --output-on-failure -V -j1 -C Release
+
+  sanitizers:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Qt
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: 6.11.1
+          setup-python: false
+          aqtsource: git+https://github.com/miurahr/aqtinstall@master
+        env:
+          PIP_BREAK_SYSTEM_PACKAGES: "1"
+
+      - name: Configure
+        shell: bash
+        run: cmake -B build-sanitize -DCMAKE_BUILD_TYPE=Debug -DCMAKE_PREFIX_PATH="$QTDIR" -DBUILD_TESTING=ON -DBUILD_SHARED_LIBS=ON -DCMAKE_CXX_FLAGS="-fsanitize=address,undefined -fno-sanitize-recover=all" -DCMAKE_EXE_LINKER_FLAGS="-fsanitize=address,undefined" -DCMAKE_SHARED_LINKER_FLAGS="-fsanitize=address,undefined"
+
+      - name: Build
+        run: cmake --build build-sanitize --parallel
+
+      # install_smoke is excluded: its consumer is linked without sanitizers
+      - name: Test
+        working-directory: build-sanitize
+        shell: bash
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: ctest --output-on-failure -j1 -C Debug -R 'test_protected_ranges|test_rtf_structural|test_roundtrip'
+
+  fuzz:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Qt
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: 6.11.1
+          setup-python: false
+          aqtsource: git+https://github.com/miurahr/aqtinstall@master
+        env:
+          PIP_BREAK_SYSTEM_PACKAGES: "1"
+
+      - name: Configure (Clang, libFuzzer)
+        shell: bash
+        run: cmake -B build-fuzz -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ -DCMAKE_BUILD_TYPE=Debug -DCMAKE_PREFIX_PATH="$QTDIR" -DBUILD_TESTING=ON -DBUILD_DEMO=OFF -DBUILD_FUZZING=ON
+
+      - name: Build fuzz target
+        run: cmake --build build-fuzz --parallel --target fuzz_parse
+
+      - name: "Fuzz 30s (seed corpus: tests/TestData)"
+        shell: bash
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: ./build-fuzz/bin/fuzz_parse tests/TestData -max_total_time=30
