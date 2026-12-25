@@ -136,15 +136,10 @@ private slots:
     void SlMultDifferent();
     void DifferentCaps();
     void DifferentScaps();
-    void DifferentUnderlineStyle();
-    void DifferentUnderlineThick();
-    void DifferentUnderlineDbl();
     void DifferentUp();
     void DifferentDn();
     void DifferentKerning();
     void DifferentExpnd();
-    void DifferentUnderlineDashDot();
-    void DifferentUnderlineDashDotDot();
     void UnderlineAllStylesDistinct();
 
     // RE 2.0 — Semantic identity (must NOT flag as different)
@@ -392,19 +387,19 @@ void TestSemanticComparison::DifferentFirstLineIndent() {
 
 void TestSemanticComparison::DifferentSuperscript() {
     std::string rtfA = R"({\rtf1\ansi\deff0 H\super 2\super0\par})";
-    std::string rtfB = R"({\rtf1\ansi\deff0 H 2\par})";
+    std::string rtfB = R"({\rtf1\ansi\deff0 H2\par})";
     AssertRtfDifferent(rtfA, rtfB);
 }
 
 void TestSemanticComparison::DifferentSubscript() {
     std::string rtfA = R"({\rtf1\ansi\deff0 H\sub 2\sub0\par})";
-    std::string rtfB = R"({\rtf1\ansi\deff0 H 2\par})";
+    std::string rtfB = R"({\rtf1\ansi\deff0 H2\par})";
     AssertRtfDifferent(rtfA, rtfB);
 }
 
 void TestSemanticComparison::DifferentFontSize() {
-    std::string rtfA = R"({\rtf1\ansi\deff0\f0\fs24 Small\par})";
-    std::string rtfB = R"({\rtf1\ansi\deff0\f0\fs48 Large\par})";
+    std::string rtfA = R"({\rtf1\ansi\deff0\f0\fs24 Text\par})";
+    std::string rtfB = R"({\rtf1\ansi\deff0\f0\fs48 Text\par})";
     AssertRtfDifferent(rtfA, rtfB);
 }
 
@@ -451,8 +446,8 @@ void TestSemanticComparison::TabAlignDecimalVsLeft() {
 }
 
 void TestSemanticComparison::DifferentJustification() {
-    std::string rtfA = R"({\rtf1\ansi\deff0\ql Left\par})";
-    std::string rtfB = R"({\rtf1\ansi\deff0\qj Justified\par})";
+    std::string rtfA = R"({\rtf1\ansi\deff0\ql Text\par})";
+    std::string rtfB = R"({\rtf1\ansi\deff0\qj Text\par})";
     AssertRtfDifferent(rtfA, rtfB);
 }
 
@@ -481,8 +476,8 @@ void TestSemanticComparison::DifferentUlColor() {
 }
 
 void TestSemanticComparison::DifferentLangId() {
-    std::string rtfA = R"({\rtf1\ansi\deff0{\lang1033 English}\lang0\par})";
-    std::string rtfB = R"({\rtf1\ansi\deff0{\lang1031 German}\lang0\par})";
+    std::string rtfA = R"({\rtf1\ansi\deff0{\lang1033 Text}\lang0\par})";
+    std::string rtfB = R"({\rtf1\ansi\deff0{\lang1031 Text}\lang0\par})";
     AssertRtfDifferent(rtfA, rtfB);
 }
 
@@ -599,10 +594,10 @@ void TestSemanticComparison::DifferentStrike() {
 void TestSemanticComparison::DifferentCb() {
     std::string rtfA = R"({\rtf1\ansi\deff0
 {\colortbl ;\red255\green0\blue0;\red0\green255\blue0;}
-\cb1 Red-bg\par})";
+\cb1 Text\par})";
     std::string rtfB = R"({\rtf1\ansi\deff0
 {\colortbl ;\red255\green0\blue0;\red0\green255\blue0;}
-\cb2 Green-bg\par})";
+\cb2 Text\par})";
     AssertRtfDifferent(rtfA, rtfB);
 }
 
@@ -648,24 +643,6 @@ void TestSemanticComparison::DifferentScaps() {
     AssertRtfDifferent(rtfA, rtfB);
 }
 
-void TestSemanticComparison::DifferentUnderlineStyle() {
-    std::string rtfA = R"({\rtf1\ansi\deff0{\ul Underlined}\ul0\par})";
-    std::string rtfB = R"({\rtf1\ansi\deff0{\uldash Dashed}\ul0\par})";
-    AssertRtfDifferent(rtfA, rtfB);
-}
-
-void TestSemanticComparison::DifferentUnderlineThick() {
-    std::string rtfA = R"({\rtf1\ansi\deff0{\ul Underlined}\ul0\par})";
-    std::string rtfB = R"({\rtf1\ansi\deff0{\ulth Thick}\ul0\par})";
-    AssertRtfDifferent(rtfA, rtfB);
-}
-
-void TestSemanticComparison::DifferentUnderlineDbl() {
-    std::string rtfA = R"({\rtf1\ansi\deff0{\ul Underlined}\ul0\par})";
-    std::string rtfB = R"({\rtf1\ansi\deff0{\uldb Double}\ul0\par})";
-    AssertRtfDifferent(rtfA, rtfB);
-}
-
 void TestSemanticComparison::DifferentUp() {
     std::string rtfA = R"({\rtf1\ansi\deff0\up12 Text\par})";
     std::string rtfB = R"({\rtf1\ansi\deff0\up6 Text\par})";
@@ -690,34 +667,20 @@ void TestSemanticComparison::DifferentExpnd() {
     AssertRtfDifferent(rtfA, rtfB);
 }
 
-void TestSemanticComparison::DifferentUnderlineDashDot() {
-    std::string rtfA = R"({\rtf1\ansi\deff0{\ul Underlined}\ul0\par})";
-    std::string rtfB = R"({\rtf1\ansi\deff0{\uldashd DashDot}\ul0\par})";
-    AssertRtfDifferent(rtfA, rtfB);
-}
-
-void TestSemanticComparison::DifferentUnderlineDashDotDot() {
-    std::string rtfA = R"({\rtf1\ansi\deff0{\ul Underlined}\ul0\par})";
-    std::string rtfB = R"({\rtf1\ansi\deff0{\uldashdd DashDotDot}\ul0\par})";
-    AssertRtfDifferent(rtfA, rtfB);
-}
-
 void TestSemanticComparison::UnderlineAllStylesDistinct() {
-    std::string rtfSolid = R"({\rtf1\ansi\deff0{\ul Solid}\ul0\par})";
-    std::string rtfDotted = R"({\rtf1\ansi\deff0{\uld Dotted}\ul0\par})";
-    std::string rtfDashed = R"({\rtf1\ansi\deff0{\uldash Dashed}\ul0\par})";
-    std::string rtfDashDot = R"({\rtf1\ansi\deff0{\uldashd DashDot}\ul0\par})";
-    std::string rtfDashDotDot = R"({\rtf1\ansi\deff0{\uldashdd DashDotDot}\ul0\par})";
-    std::string rtfDbl = R"({\rtf1\ansi\deff0{\uldb Double}\ul0\par})";
-    std::string rtfThick = R"({\rtf1\ansi\deff0{\ulth Thick}\ul0\par})";
-    AssertRtfDifferent(rtfSolid, rtfDotted);
-    AssertRtfDifferent(rtfSolid, rtfDashed);
-    AssertRtfDifferent(rtfSolid, rtfDashDot);
-    AssertRtfDifferent(rtfSolid, rtfDashDotDot);
-    AssertRtfDifferent(rtfSolid, rtfDbl);
-    AssertRtfDifferent(rtfSolid, rtfThick);
-    AssertRtfDifferent(rtfDotted, rtfDashed);
-    AssertRtfDifferent(rtfDashDot, rtfDbl);
+    // Every pair of parseable underline styles must differ; all documents
+    // share the same text, so only the style can cause a difference.
+    const std::vector<std::string> styles = {
+        "\\ul", "\\uld", "\\uldash", "\\uldashd",
+        "\\uldashdd", "\\uldb", "\\ulth", "\\ulw"
+    };
+    for (size_t i = 0; i < styles.size(); ++i) {
+        for (size_t j = i + 1; j < styles.size(); ++j) {
+            const std::string rtfA = "{\\rtf1\\ansi\\deff0{" + styles[i] + " X}\\ul0\\par}";
+            const std::string rtfB = "{\\rtf1\\ansi\\deff0{" + styles[j] + " X}\\ul0\\par}";
+            AssertRtfDifferent(rtfA, rtfB);
+        }
+    }
 }
 
 void TestSemanticComparison::CbSemantic() {
