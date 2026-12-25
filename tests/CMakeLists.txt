@@ -17,6 +17,15 @@ add_executable(test_protected_ranges
 target_link_libraries(test_protected_ranges PRIVATE ${TEST_LIBS})
 add_test(NAME test_protected_ranges COMMAND test_protected_ranges)
 
+# ── test_parser: parser-only tests (RtfParser, no comparator/editor) ──
+
+add_executable(test_parser
+    TestParser.cpp
+)
+
+target_link_libraries(test_parser PRIVATE ${TEST_LIBS})
+add_test(NAME test_parser COMMAND test_parser)
+
 # ── test_rtf_structural: atomic unit tests for CompareRtf() ──
 
 add_executable(test_rtf_structural
@@ -39,7 +48,7 @@ add_executable(test_roundtrip
 target_link_libraries(test_roundtrip PRIVATE ${TEST_LIBS})
 add_test(NAME test_roundtrip COMMAND test_roundtrip ${CMAKE_CURRENT_SOURCE_DIR}/TestData)
 
-set_tests_properties(test_protected_ranges test_rtf_structural test_roundtrip
+set_tests_properties(test_protected_ranges test_parser test_rtf_structural test_roundtrip
     PROPERTIES TIMEOUT 15)
 
 # Install smoke test: external consumer against the installed package only.
