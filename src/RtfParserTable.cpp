@@ -108,18 +108,23 @@ void TableParser::HandleControl(RtfControl::TableCtrlWord ctrl, int arg) {
     case RtfControl::TableCtrlWord::Cell:
         if (_inCell) {
             CloseCell();
+            // \cell ends the current cell and starts the next one; only
+            // \row or a new \trowd leaves cell state. A stray \cell while
+            // not in a cell (ragged input) stays a no-op.
+            _inCell = true;
         }
-        _inCell = false;
         _currentCellIndex++;
         _currentCellFormat = {};
         ResetPendingBorder();
         break;
 
     case RtfControl::TableCtrlWord::Row:
-        if (_inCell) {
+        // Only close a cell that actually accumulated runs: after a \cell the
+        // next cell is open but still empty, and \row must not add a phantom.
+        if (_inCell && !_currentCellRuns.empty()) {
             CloseCell();
-            _inCell = false;
         }
+        _inCell = false;
         ApplyPendingBorder();
         EmitTableRow();
         _inRow = false;
@@ -228,7 +233,7 @@ void TableParser::FlushOnParagraph() {
 }
 
 void TableParser::FlushOnEof() {
-    if (_inCell) {
+    if (_inCell && !_currentCellRuns.empty()) {
         CloseCell();
     }
     if (_inRow) {

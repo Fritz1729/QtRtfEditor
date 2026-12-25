@@ -209,6 +209,10 @@ private slots:
     void DifferentCellBorders();
     void TableWithLeadingEmptyCell();
     void TableWithMiddleEmptyCell();
+    void TableSingleIntblMultipleCells();
+    void TableSingleIntblEmptyTrailingCell();
+    void TableSingleIntblRoundtrip();
+    void TableThenUnformattedParagraph();
     void TableWithFormatting();
     void TableOrderingParagraphTableParagraph();
     void TableOrderingPTPTP();
@@ -1038,6 +1042,66 @@ void TestSemanticComparison::TableWithMiddleEmptyCell() {
     QCOMPARE(row.cells[1].first.size(), 0u);
     QCOMPARE(row.cells[2].first.size(), 1u);
     QCOMPARE(row.cells[2].first[0].text, std::string("C"));
+}
+
+void TestSemanticComparison::TableSingleIntblMultipleCells() {
+    // \intbl is written once per row, not once per cell: content after the
+    // first \cell belongs to the next cell, not to a paragraph.
+    std::string rtf = R"({\rtf1\ansi\deff0{\trowd \cellx2000 \cellx4000 \intbl A\cell B\cell \row}})";
+    RtfDocument doc = RtfParser{}.Parse(rtf);
+    QCOMPARE(doc.elements.size(), 1u);
+    QVERIFY(std::holds_alternative<RtfTableRowEntry>(doc.elements[0]));
+    const auto& row = std::get<RtfTableRowEntry>(doc.elements[0]);
+    QCOMPARE(row.cells.size(), 2u);
+    QCOMPARE(row.cells[0].first.size(), 1u);
+    QCOMPARE(row.cells[0].first[0].text, std::string("A"));
+    QCOMPARE(row.cells[1].first.size(), 1u);
+    QCOMPARE(row.cells[1].first[0].text, std::string("B"));
+}
+
+void TestSemanticComparison::TableSingleIntblEmptyTrailingCell() {
+    // A second \cell with no \intbl in between closes an empty trailing cell.
+    std::string rtf = R"({\rtf1\ansi\deff0{\trowd \cellx2000 \cellx4000 \intbl A\cell \cell\row}})";
+    RtfDocument doc = RtfParser{}.Parse(rtf);
+    QCOMPARE(doc.elements.size(), 1u);
+    QVERIFY(std::holds_alternative<RtfTableRowEntry>(doc.elements[0]));
+    const auto& row = std::get<RtfTableRowEntry>(doc.elements[0]);
+    QCOMPARE(row.cells.size(), 2u);
+    QCOMPARE(row.cells[0].first.size(), 1u);
+    QCOMPARE(row.cells[0].first[0].text, std::string("A"));
+    QCOMPARE(row.cells[1].first.size(), 0u);
+}
+
+void TestSemanticComparison::TableSingleIntblRoundtrip() {
+    Rte::RichTextEdit editor;
+    editor.Load(R"({\rtf1\ansi\deff0{\trowd \cellx2000 \cellx4000 \intbl A\cell B\cell \row}})",
+                Rte::FormatMode::Rtf);
+    const std::string saved = editor.Save(Rte::FormatMode::Rtf);
+    RtfDocument doc = RtfParser{}.Parse(saved);
+    QCOMPARE(doc.elements.size(), 1u);
+    QVERIFY(std::holds_alternative<RtfTableRowEntry>(doc.elements[0]));
+    const auto& row = std::get<RtfTableRowEntry>(doc.elements[0]);
+    QCOMPARE(row.cells.size(), 2u);
+    QCOMPARE(row.cells[0].first.size(), 1u);
+    QCOMPARE(row.cells[0].first[0].text, std::string("A"));
+    QCOMPARE(row.cells[1].first.size(), 1u);
+    QCOMPARE(row.cells[1].first[0].text, std::string("B"));
+}
+
+void TestSemanticComparison::TableThenUnformattedParagraph() {
+    // The paragraph after a table must not inherit the formatting of the
+    // paragraph before the table: the table group restores the stream state.
+    Rte::RichTextEdit editor;
+    editor.Load(R"({\rtf1\ansi\deff0\pard\sa120 Before\par{\trowd \cellx2000 \intbl Cell\cell \row}\pard After\par})",
+                Rte::FormatMode::Rtf);
+    const std::string saved = editor.Save(Rte::FormatMode::Rtf);
+    RtfDocument doc = RtfParser{}.Parse(saved);
+    QCOMPARE(doc.elements.size(), 3u);
+    QVERIFY(std::holds_alternative<RtfParagraph>(doc.elements[0]));
+    QVERIFY(std::holds_alternative<RtfTableRowEntry>(doc.elements[1]));
+    QVERIFY(std::holds_alternative<RtfParagraph>(doc.elements[2]));
+    const auto& after = std::get<RtfParagraph>(doc.elements[2]);
+    QCOMPARE(after.format.spaceAfter, 0);
 }
 
 void TestSemanticComparison::TableWithFormatting() {
