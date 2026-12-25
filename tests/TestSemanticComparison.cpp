@@ -275,6 +275,20 @@ private slots:
     void NoSuperSubRoundtrip();
     void WordUnderlineParse();
     void WordUnderlineRoundtrip();
+    void ParaBorderBottomDoubleParse();
+    void ParaBorderMultipleSidesParse();
+    void ParaBorderResetByPard();
+    void ParaBorderRoundtrip();
+    void ParaBorderRightSpacingRoundtrip();
+    void DifferentParaBorder();
+    void DifferentParaBorderWidth();
+    void ParaBorderBoxParse();
+    void ParaBorderBoxRoundtrip();
+    void ParaBorderExoticStyleParse();
+    void ParaBorderExoticRoundtrip();
+    void ParaBorderBetweenParse();
+    void ParaBorderBetweenRoundtrip();
+    void DifferentParaBorderBetween();
     void TwipsUnitsImportTabStop();
     void TwipsUnitsImportCellPadding();
     void TwipsUnitsExportMargins();
@@ -1681,6 +1695,129 @@ void TestSemanticComparison::WordUnderlineRoundtrip() {
     Rte::RichTextEdit editor;
     editor.Load(rtf, Rte::FormatMode::Rtf);
     AssertRtfIdentical(rtf, editor.Save(Rte::FormatMode::Rtf));
+}
+
+void TestSemanticComparison::ParaBorderBottomDoubleParse() {
+    RtfDocument doc = RtfParser{}.Parse(
+        R"({\rtf1\ansi\deff0\brdrb\brdrdb\brdrw20\brdrcf3 Text\par})");
+    const RtfParagraph& para = std::get<RtfParagraph>(doc.elements[0]);
+    QCOMPARE(para.format.borders[Side_Bottom].style, BorderStyle::Double);
+    QCOMPARE(para.format.borders[Side_Bottom].width, 20);
+    QCOMPARE(para.format.borders[Side_Bottom].colorIndex, 3);
+    QCOMPARE(para.format.borders[Side_Bottom].spacing, 0);
+    QCOMPARE(para.format.borders[Side_Top].style, BorderStyle::None);
+    QCOMPARE(para.format.borders[Side_Left].style, BorderStyle::None);
+    QCOMPARE(para.format.borders[Side_Right].style, BorderStyle::None);
+}
+
+void TestSemanticComparison::ParaBorderMultipleSidesParse() {
+    RtfDocument doc = RtfParser{}.Parse(
+        R"({\rtf1\ansi\deff0\brdrt\brdrs\brdrw10\brdrcf1 \brdrr\brdrs\brdrw10\brsp20 \brdrl\brdrdash\brdrw12\brdrcf2 Text\par})");
+    const RtfParagraph& para = std::get<RtfParagraph>(doc.elements[0]);
+    QCOMPARE(para.format.borders[Side_Top].style, BorderStyle::Solid);
+    QCOMPARE(para.format.borders[Side_Top].width, 10);
+    QCOMPARE(para.format.borders[Side_Top].colorIndex, 1);
+    QCOMPARE(para.format.borders[Side_Right].style, BorderStyle::Solid);
+    QCOMPARE(para.format.borders[Side_Right].width, 10);
+    QCOMPARE(para.format.borders[Side_Right].spacing, 20);
+    QCOMPARE(para.format.borders[Side_Left].style, BorderStyle::Dashed);
+    QCOMPARE(para.format.borders[Side_Left].width, 12);
+    QCOMPARE(para.format.borders[Side_Left].colorIndex, 2);
+    QCOMPARE(para.format.borders[Side_Bottom].style, BorderStyle::None);
+}
+
+void TestSemanticComparison::ParaBorderResetByPard() {
+    RtfDocument doc = RtfParser{}.Parse(
+        R"({\rtf1\ansi\deff0\brdrb\brdrdb\brdrw20\brdrcf3 A\par \pard B\par})");
+    const RtfParagraph& first = std::get<RtfParagraph>(doc.elements[0]);
+    QCOMPARE(first.format.borders[Side_Bottom].style, BorderStyle::Double);
+    const RtfParagraph& second = std::get<RtfParagraph>(doc.elements[1]);
+    QCOMPARE(second.format.borders[Side_Bottom].style, BorderStyle::None);
+}
+
+void TestSemanticComparison::ParaBorderRoundtrip() {
+    std::string rtf = R"({\rtf1\ansi\deff0\brdrb\brdrdb\brdrw20\brdrcf3 Text\par \pard Next\par})";
+    Rte::RichTextEdit editor;
+    editor.Load(rtf, Rte::FormatMode::Rtf);
+    AssertRtfIdentical(rtf, editor.Save(Rte::FormatMode::Rtf));
+}
+
+void TestSemanticComparison::ParaBorderRightSpacingRoundtrip() {
+    std::string rtf = R"({\rtf1\ansi\deff0\brdrr\brdrs\brdrw10\brsp20 Text\par \pard Next\par})";
+    Rte::RichTextEdit editor;
+    editor.Load(rtf, Rte::FormatMode::Rtf);
+    AssertRtfIdentical(rtf, editor.Save(Rte::FormatMode::Rtf));
+}
+
+void TestSemanticComparison::DifferentParaBorder() {
+    std::string rtfA = R"({\rtf1\ansi\deff0\brdrb\brdrdb\brdrw20\brdrcf3 Text\par})";
+    std::string rtfB = R"({\rtf1\ansi\deff0\brdrb\brdrs\brdrw20\brdrcf3 Text\par})";
+    AssertRtfDifferent(rtfA, rtfB);
+}
+
+void TestSemanticComparison::DifferentParaBorderWidth() {
+    std::string rtfA = R"({\rtf1\ansi\deff0\brdrb\brdrdb\brdrw20\brdrcf3 Text\par})";
+    std::string rtfB = R"({\rtf1\ansi\deff0\brdrb\brdrdb\brdrw10\brdrcf3 Text\par})";
+    AssertRtfDifferent(rtfA, rtfB);
+}
+
+void TestSemanticComparison::ParaBorderBoxParse() {
+    RtfDocument doc = RtfParser{}.Parse(
+        R"({\rtf1\ansi\deff0\box\brdrs\brdrw10\brdrcf1 Text\par})");
+    const RtfParagraph& para = std::get<RtfParagraph>(doc.elements[0]);
+    for (TableSide side : kTableSides) {
+        QCOMPARE(para.format.borders[static_cast<size_t>(side)].style, BorderStyle::Solid);
+        QCOMPARE(para.format.borders[static_cast<size_t>(side)].width, 10);
+        QCOMPARE(para.format.borders[static_cast<size_t>(side)].colorIndex, 1);
+    }
+}
+
+void TestSemanticComparison::ParaBorderBoxRoundtrip() {
+    std::string rtf = R"({\rtf1\ansi\deff0\box\brdrs\brdrw10\brdrcf1 Text\par \pard Next\par})";
+    Rte::RichTextEdit editor;
+    editor.Load(rtf, Rte::FormatMode::Rtf);
+    AssertRtfIdentical(rtf, editor.Save(Rte::FormatMode::Rtf));
+}
+
+void TestSemanticComparison::ParaBorderExoticStyleParse() {
+    RtfDocument doc = RtfParser{}.Parse(
+        R"({\rtf1\ansi\deff0\brdrt\brdrdashd\brdrw12\brdrcf2 \brdrb\brdrwavy\brdrw10 Text\par})");
+    const RtfParagraph& para = std::get<RtfParagraph>(doc.elements[0]);
+    QCOMPARE(para.format.borders[Side_Top].style, BorderStyle::DashDot);
+    QCOMPARE(para.format.borders[Side_Top].width, 12);
+    QCOMPARE(para.format.borders[Side_Top].colorIndex, 2);
+    QCOMPARE(para.format.borders[Side_Bottom].style, BorderStyle::Wavy);
+    QCOMPARE(para.format.borders[Side_Bottom].width, 10);
+}
+
+void TestSemanticComparison::ParaBorderExoticRoundtrip() {
+    std::string rtf = R"({\rtf1\ansi\deff0\brdrt\brdrtriple\brdrw10\brdrcf1 \brdrb\brdrdashsm\brdrw8 Text\par \pard Next\par})";
+    Rte::RichTextEdit editor;
+    editor.Load(rtf, Rte::FormatMode::Rtf);
+    AssertRtfIdentical(rtf, editor.Save(Rte::FormatMode::Rtf));
+}
+
+void TestSemanticComparison::ParaBorderBetweenParse() {
+    RtfDocument doc = RtfParser{}.Parse(
+        R"({\rtf1\ansi\deff0\brdrbtw\box\brdrs\brdrw10 A\par \pard B\par})");
+    const RtfParagraph& first = std::get<RtfParagraph>(doc.elements[0]);
+    QVERIFY(first.format.borderBetween);
+    QCOMPARE(first.format.borders[Side_Bottom].style, BorderStyle::Solid);
+    const RtfParagraph& second = std::get<RtfParagraph>(doc.elements[1]);
+    QVERIFY(!second.format.borderBetween);
+}
+
+void TestSemanticComparison::ParaBorderBetweenRoundtrip() {
+    std::string rtf = R"({\rtf1\ansi\deff0\brdrbtw\box\brdrs\brdrw10 Text\par \pard Next\par})";
+    Rte::RichTextEdit editor;
+    editor.Load(rtf, Rte::FormatMode::Rtf);
+    AssertRtfIdentical(rtf, editor.Save(Rte::FormatMode::Rtf));
+}
+
+void TestSemanticComparison::DifferentParaBorderBetween() {
+    std::string rtfA = R"({\rtf1\ansi\deff0\brdrbtw\box\brdrs\brdrw10 Text\par})";
+    std::string rtfB = R"({\rtf1\ansi\deff0\box\brdrs\brdrw10 Text\par})";
+    AssertRtfDifferent(rtfA, rtfB);
 }
 
 void TestSemanticComparison::TwipsUnitsImportTabStop() {

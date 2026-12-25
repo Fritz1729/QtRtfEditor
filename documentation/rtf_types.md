@@ -146,7 +146,7 @@ RtfFontEntry  { family (string), fcharset (int) };
 |------|--------|
 | `RtfUnderlineStyle` | NoUnderline(0), Single(1), Dash(2), DotLine(3), DashDotLine(4), DashDotDotLine(5), Wave(6), SpellCheck(7), Double(8), Thick(9) |
 | `RtfListStyle` | None(0), Disc(1), Circle(2), Square(3), Box(4), Check(5), Number(6), Letter(7), Roman(8) |
-| `BorderStyle` | None, Solid, Dashed |
+| `BorderStyle` | None, Solid, Dashed, Double, Dotted, Hairline, Thick, Shadow, DashSmall, DashDot, DashDotDot, Triple, ThickThin/ThinThick/ThinThickThin (small/medium/large), Wavy, DoubleWavy, DashDotStr, Emboss, Engrave |
 | `RtfImageFormat` | Jpeg, Png, Bmp, Unknown |
 | `TableSide` | Side_Left, Side_Top, Side_Right, Side_Bottom, Side_Undefined |
 
@@ -167,6 +167,8 @@ Qt user property IDs used to store RTF metadata in `QTextDocument`:
 | `UserPropUlStyle` | 1011 | Original underline style enum |
 | `UserPropUlColorIndex` | 1012 | Underline color (stored as "R,G,B" string) |
 | `UserPropSlMult` | 1013 | Line-spacing multiplier (\slmultN) |
+| `UserPropParaBorders` | 1020 | Per-side paragraph borders (encoded string) |
+| `UserPropParaBorderBetween` | 1021 | `\brdrbtw` flag |
 
 ## Helper Functions
 

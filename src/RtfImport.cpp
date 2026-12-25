@@ -251,6 +251,15 @@ void BuildParagraph(QTextCursor& cursor, const RtfParagraph& para,
     if (paginationFlags != 0) {
         curFmt.setProperty(UserPropParaPaginationFlags, paginationFlags);
     }
+    bool hasBorder = false;
+    for (const ParaBorder& border : para.format.borders)
+        hasBorder = hasBorder || border.style != BorderStyle::None;
+    if (hasBorder) {
+        curFmt.setProperty(UserPropParaBorders, EncodeParaBorders(para.format.borders));
+    }
+    if (para.format.borderBetween) {
+        curFmt.setProperty(UserPropParaBorderBetween, true);
+    }
     cursor.setBlockFormat(curFmt);
     prevListId = para.listId;
 

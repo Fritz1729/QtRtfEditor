@@ -63,6 +63,22 @@ private:
     void AppendUtf8(uint32_t cp);
     static std::string UnescapeRtfString(const std::string& s);
 
+    // A paragraph border segment being accumulated: a side tag starts it,
+    // style/width/spacing/color attributes follow until the next segment
+    // or any other control word (see FlushPendingParaBorder).
+    struct PendingParaBorder {
+        bool active = false;
+        TableSide side = Side_Undefined;  // ignored when allSides (\box)
+        bool allSides = false;
+        BorderStyle style = BorderStyle::None;
+        int width = 0;
+        int colorIndex = 0;
+        int spacing = 0;
+    };
+
+    void FlushPendingParaBorder();
+    void HandleParaBorderCtrl(RtfControl::TableCtrlWord ctrl, int arg);
+
     RtfDocument _doc;
     TableParser _tableParser{_doc};
     RtfParagraph _currentParagraph;
@@ -76,6 +92,8 @@ private:
 
     // Field parsing state
     std::string _fieldAnchorHref;
+
+    PendingParaBorder _pendingParaBorder;
 };
 
 } // namespace Rte

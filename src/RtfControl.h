@@ -67,6 +67,17 @@ struct RtfControl {
         TrAlignLeft, TrAlignCenter, TrAlignRight,
         TrLeft, TrWidth,
         TrBorderLeft, TrBorderTop, TrBorderRight, TrBorderBottom,
+        // Paragraph border segments and styles. Shared with table borders
+        // (same <brdrk> set); routed to paragraph handling when not in a table.
+        ParaBorderTop, ParaBorderBottom, ParaBorderLeft, ParaBorderRight,
+        BrdrDouble, BrdrDotted, BrdrHairline, BrdrThick, BrdrShadow,
+        BrdrDash, BrdrSpacing,
+        ParaBorderBox, BrdrBetween,
+        BrdrDashSmall, BrdrDashDot, BrdrDashDotDot, BrdrTriple,
+        BrdrThickThinSmall, BrdrThinThickSmall, BrdrThinThickThinSmall,
+        BrdrThickThinMedium, BrdrThinThickMedium, BrdrThinThickThinMedium,
+        BrdrThickThinLarge, BrdrThinThickLarge, BrdrThinThickThinLarge,
+        BrdrWavy, BrdrDoubleWavy, BrdrDashDotStr, BrdrEmboss, BrdrEngrave,
     };
 
     Action action;

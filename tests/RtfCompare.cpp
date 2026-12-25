@@ -494,6 +494,24 @@ static RtfCompareResult DoCompareDocuments(const RtfDocument& a, const RtfDocume
                 if (CompareField(paraIdx, SIZE_MAX, "layoutDirection",
                                    static_cast<int>(paraA.format.layoutDirection),
                                    static_cast<int>(paraB.format.layoutDirection), reason)) return RtfCompareResult::StructuralDiff;
+                if (CompareField(paraIdx, SIZE_MAX, "borderBetween",
+                                   paraA.format.borderBetween, paraB.format.borderBetween, reason)) return RtfCompareResult::StructuralDiff;
+                {
+                    const char* sideNames[4] = {"left", "top", "right", "bottom"};
+                    for (size_t s = 0; s < 4; ++s) {
+                        const std::string loc = "Paragraph " + std::to_string(paraIdx) +
+                                                " border " + sideNames[s];
+                        if (ReportIntDiff(loc, "style",
+                                static_cast<int>(paraA.format.borders[s].style),
+                                static_cast<int>(paraB.format.borders[s].style), reason)) return RtfCompareResult::StructuralDiff;
+                        if (ReportIntDiff(loc, "width", paraA.format.borders[s].width,
+                                paraB.format.borders[s].width, reason)) return RtfCompareResult::StructuralDiff;
+                        if (ReportIntDiff(loc, "colorIndex", paraA.format.borders[s].colorIndex,
+                                paraB.format.borders[s].colorIndex, reason)) return RtfCompareResult::StructuralDiff;
+                        if (ReportIntDiff(loc, "spacing", paraA.format.borders[s].spacing,
+                                paraB.format.borders[s].spacing, reason)) return RtfCompareResult::StructuralDiff;
+                    }
+                }
                 if (CompareField(paraIdx, SIZE_MAX, "listId",
                                   paraA.listId, paraB.listId, reason)) return RtfCompareResult::StructuralDiff;
                 if (CompareField(paraIdx, SIZE_MAX, "listLevel",

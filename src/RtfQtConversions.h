@@ -36,6 +36,8 @@ constexpr int UserPropBlockPntextFontFamily = 1014;
 constexpr int UserPropCellShading = 1015;
 // Full character format in effect when the \pntext group opens (QTextCharFormat).
 constexpr int UserPropBlockPntextCharFormat = 1019;
+constexpr int UserPropParaBorders = 1020;
+constexpr int UserPropParaBorderBetween = 1021;
 constexpr const char* UserPropMetaDefaultLangId = "rtf_meta_defaultLangId";
 constexpr const char* UserPropMetaViewKind = "rtf_meta_viewKind";
 constexpr const char* UserPropMetaUcByteCount = "rtf_meta_ucByteCount";
@@ -156,8 +158,36 @@ inline QTextFrameFormat::BorderStyle QtBorderStyleFor(BorderStyle v) {
     switch (v) {
         case BorderStyle::Solid:  return QTextFrameFormat::BorderStyle_Solid;
         case BorderStyle::Dashed: return QTextFrameFormat::BorderStyle_Dashed;
+        // Qt table borders only distinguish solid/dashed; every other
+        // RTF style falls back to no border here (paragraph borders keep
+        // their full style through the UserPropParaBorders side-channel).
         case BorderStyle::None:
-        default:                  return QTextFrameFormat::BorderStyle_None;
+        case BorderStyle::Double:
+        case BorderStyle::Dotted:
+        case BorderStyle::Hairline:
+        case BorderStyle::Thick:
+        case BorderStyle::Shadow:
+        case BorderStyle::DashSmall:
+        case BorderStyle::DashDot:
+        case BorderStyle::DashDotDot:
+        case BorderStyle::Triple:
+        case BorderStyle::ThickThinSmall:
+        case BorderStyle::ThinThickSmall:
+        case BorderStyle::ThinThickThinSmall:
+        case BorderStyle::ThickThinMedium:
+        case BorderStyle::ThinThickMedium:
+        case BorderStyle::ThinThickThinMedium:
+        case BorderStyle::ThickThinLarge:
+        case BorderStyle::ThinThickLarge:
+        case BorderStyle::ThinThickThinLarge:
+        case BorderStyle::Wavy:
+        case BorderStyle::DoubleWavy:
+        case BorderStyle::DashDotStr:
+        case BorderStyle::Emboss:
+        case BorderStyle::Engrave:
+            return QTextFrameFormat::BorderStyle_None;
+        default:
+            return QTextFrameFormat::BorderStyle_None;
     }
 }
 
@@ -165,6 +195,36 @@ inline BorderStyle RtfBorderStyleFor(QTextFrameFormat::BorderStyle v) {
     if (v == QTextFrameFormat::BorderStyle_Solid) return BorderStyle::Solid;
     if (v == QTextFrameFormat::BorderStyle_Dashed) return BorderStyle::Dashed;
     return BorderStyle::None;
+}
+
+// Paragraph borders are stored on the block format as a compact string:
+// one "style,width,colorIndex,spacing" group per side (left, top, right,
+// bottom), separated by ';'. Only set when at least one side has a style.
+inline QString EncodeParaBorders(const std::array<ParaBorder, 4>& borders) {
+    QStringList groups;
+    for (const ParaBorder& border : borders) {
+        groups << QString("%1,%2,%3,%4")
+                      .arg(static_cast<int>(border.style))
+                      .arg(border.width)
+                      .arg(border.colorIndex)
+                      .arg(border.spacing);
+    }
+    return groups.join(';');
+}
+
+inline std::array<ParaBorder, 4> DecodeParaBorders(const QString& encoded) {
+    std::array<ParaBorder, 4> borders{};
+    const QStringList groups = encoded.split(';');
+    for (int i = 0; i < 4 && i < groups.size(); ++i) {
+        const QStringList parts = groups[static_cast<size_t>(i)].split(',');
+        if (parts.size() != 4) continue;
+        borders[static_cast<size_t>(i)].style =
+            static_cast<BorderStyle>(parts[0].toInt());
+        borders[static_cast<size_t>(i)].width = parts[1].toInt();
+        borders[static_cast<size_t>(i)].colorIndex = parts[2].toInt();
+        borders[static_cast<size_t>(i)].spacing = parts[3].toInt();
+    }
+    return borders;
 }
 
 } // namespace Rte

@@ -63,6 +63,7 @@ RtfDocument RtfParser::Parse(const string& rtf, int codePage) {
     _scopes = FormatScopes{};
     _list = ListState{};
     _fieldAnchorHref.clear();
+    _pendingParaBorder = PendingParaBorder{};
     _groupDepth = 0;
 
     Parse();
@@ -80,7 +81,282 @@ void RtfParser::SkipGroup() {
     Rte::SkipGroup(_input);
 }
 
+// Border words shared by paragraph and table borders. Outside a table they
+// build a paragraph border segment; inside a table the TableParser owns them.
+static bool IsParaBorderCtrl(const RtfControl& ctrl) {
+    if (ctrl.action != RtfControl::Action::TableControlWord) return false;
+    switch (ctrl.value.tableCtrlWord) {
+        case RtfControl::TableCtrlWord::ParaBorderTop:
+        case RtfControl::TableCtrlWord::ParaBorderBottom:
+        case RtfControl::TableCtrlWord::ParaBorderLeft:
+        case RtfControl::TableCtrlWord::ParaBorderRight:
+        case RtfControl::TableCtrlWord::BrdrSolid:
+        case RtfControl::TableCtrlWord::BrdrWidth:
+        case RtfControl::TableCtrlWord::BrdrColor:
+        case RtfControl::TableCtrlWord::BrdrNone:
+        case RtfControl::TableCtrlWord::BrdrDashed:
+        case RtfControl::TableCtrlWord::BrdrDouble:
+        case RtfControl::TableCtrlWord::BrdrDotted:
+        case RtfControl::TableCtrlWord::BrdrHairline:
+        case RtfControl::TableCtrlWord::BrdrThick:
+        case RtfControl::TableCtrlWord::BrdrShadow:
+        case RtfControl::TableCtrlWord::BrdrDash:
+        case RtfControl::TableCtrlWord::BrdrSpacing:
+        case RtfControl::TableCtrlWord::ParaBorderBox:
+        case RtfControl::TableCtrlWord::BrdrBetween:
+        case RtfControl::TableCtrlWord::BrdrDashSmall:
+        case RtfControl::TableCtrlWord::BrdrDashDot:
+        case RtfControl::TableCtrlWord::BrdrDashDotDot:
+        case RtfControl::TableCtrlWord::BrdrTriple:
+        case RtfControl::TableCtrlWord::BrdrThickThinSmall:
+        case RtfControl::TableCtrlWord::BrdrThinThickSmall:
+        case RtfControl::TableCtrlWord::BrdrThinThickThinSmall:
+        case RtfControl::TableCtrlWord::BrdrThickThinMedium:
+        case RtfControl::TableCtrlWord::BrdrThinThickMedium:
+        case RtfControl::TableCtrlWord::BrdrThinThickThinMedium:
+        case RtfControl::TableCtrlWord::BrdrThickThinLarge:
+        case RtfControl::TableCtrlWord::BrdrThinThickLarge:
+        case RtfControl::TableCtrlWord::BrdrThinThickThinLarge:
+        case RtfControl::TableCtrlWord::BrdrWavy:
+        case RtfControl::TableCtrlWord::BrdrDoubleWavy:
+        case RtfControl::TableCtrlWord::BrdrDashDotStr:
+        case RtfControl::TableCtrlWord::BrdrEmboss:
+        case RtfControl::TableCtrlWord::BrdrEngrave:
+            return true;
+        case RtfControl::TableCtrlWord::Trowd:
+        case RtfControl::TableCtrlWord::Cellx:
+        case RtfControl::TableCtrlWord::Cell:
+        case RtfControl::TableCtrlWord::Row:
+        case RtfControl::TableCtrlWord::Intbl:
+        case RtfControl::TableCtrlWord::ClShading:
+        case RtfControl::TableCtrlWord::ClVertAlignTop:
+        case RtfControl::TableCtrlWord::ClVertAlignCenter:
+        case RtfControl::TableCtrlWord::ClVertAlignBottom:
+        case RtfControl::TableCtrlWord::ClBorderLeft:
+        case RtfControl::TableCtrlWord::ClBorderTop:
+        case RtfControl::TableCtrlWord::ClBorderRight:
+        case RtfControl::TableCtrlWord::ClBorderBottom:
+        case RtfControl::TableCtrlWord::ClMerge:
+        case RtfControl::TableCtrlWord::ClPadLeft:
+        case RtfControl::TableCtrlWord::ClPadTop:
+        case RtfControl::TableCtrlWord::ClPadRight:
+        case RtfControl::TableCtrlWord::ClPadBottom:
+        case RtfControl::TableCtrlWord::TrPadLeft:
+        case RtfControl::TableCtrlWord::TrPadTop:
+        case RtfControl::TableCtrlWord::TrPadRight:
+        case RtfControl::TableCtrlWord::TrPadBottom:
+        case RtfControl::TableCtrlWord::TrAlignLeft:
+        case RtfControl::TableCtrlWord::TrAlignCenter:
+        case RtfControl::TableCtrlWord::TrAlignRight:
+        case RtfControl::TableCtrlWord::TrLeft:
+        case RtfControl::TableCtrlWord::TrWidth:
+        case RtfControl::TableCtrlWord::TrBorderLeft:
+        case RtfControl::TableCtrlWord::TrBorderTop:
+        case RtfControl::TableCtrlWord::TrBorderRight:
+        case RtfControl::TableCtrlWord::TrBorderBottom:
+            return false;
+        default:
+            return false;
+    }
+}
+
+static TableSide ParaBorderSideFor(RtfControl::TableCtrlWord ctrl) {
+    switch (ctrl) {
+        case RtfControl::TableCtrlWord::ParaBorderTop: return Side_Top;
+        case RtfControl::TableCtrlWord::ParaBorderBottom: return Side_Bottom;
+        case RtfControl::TableCtrlWord::ParaBorderLeft: return Side_Left;
+        case RtfControl::TableCtrlWord::ParaBorderRight: return Side_Right;
+        case RtfControl::TableCtrlWord::Trowd:
+        case RtfControl::TableCtrlWord::Cellx:
+        case RtfControl::TableCtrlWord::Cell:
+        case RtfControl::TableCtrlWord::Row:
+        case RtfControl::TableCtrlWord::Intbl:
+        case RtfControl::TableCtrlWord::ClShading:
+        case RtfControl::TableCtrlWord::ClVertAlignTop:
+        case RtfControl::TableCtrlWord::ClVertAlignCenter:
+        case RtfControl::TableCtrlWord::ClVertAlignBottom:
+        case RtfControl::TableCtrlWord::ClBorderLeft:
+        case RtfControl::TableCtrlWord::ClBorderTop:
+        case RtfControl::TableCtrlWord::ClBorderRight:
+        case RtfControl::TableCtrlWord::ClBorderBottom:
+        case RtfControl::TableCtrlWord::BrdrSolid:
+        case RtfControl::TableCtrlWord::BrdrWidth:
+        case RtfControl::TableCtrlWord::BrdrColor:
+        case RtfControl::TableCtrlWord::ClMerge:
+        case RtfControl::TableCtrlWord::BrdrNone:
+        case RtfControl::TableCtrlWord::BrdrDashed:
+        case RtfControl::TableCtrlWord::ClPadLeft:
+        case RtfControl::TableCtrlWord::ClPadTop:
+        case RtfControl::TableCtrlWord::ClPadRight:
+        case RtfControl::TableCtrlWord::ClPadBottom:
+        case RtfControl::TableCtrlWord::TrPadLeft:
+        case RtfControl::TableCtrlWord::TrPadTop:
+        case RtfControl::TableCtrlWord::TrPadRight:
+        case RtfControl::TableCtrlWord::TrPadBottom:
+        case RtfControl::TableCtrlWord::TrAlignLeft:
+        case RtfControl::TableCtrlWord::TrAlignCenter:
+        case RtfControl::TableCtrlWord::TrAlignRight:
+        case RtfControl::TableCtrlWord::TrLeft:
+        case RtfControl::TableCtrlWord::TrWidth:
+        case RtfControl::TableCtrlWord::TrBorderLeft:
+        case RtfControl::TableCtrlWord::TrBorderTop:
+        case RtfControl::TableCtrlWord::TrBorderRight:
+        case RtfControl::TableCtrlWord::TrBorderBottom:
+        case RtfControl::TableCtrlWord::BrdrDouble:
+        case RtfControl::TableCtrlWord::BrdrDotted:
+        case RtfControl::TableCtrlWord::BrdrHairline:
+        case RtfControl::TableCtrlWord::BrdrThick:
+        case RtfControl::TableCtrlWord::BrdrShadow:
+        case RtfControl::TableCtrlWord::BrdrDash:
+        case RtfControl::TableCtrlWord::BrdrSpacing:
+        case RtfControl::TableCtrlWord::ParaBorderBox:
+        case RtfControl::TableCtrlWord::BrdrBetween:
+        case RtfControl::TableCtrlWord::BrdrDashSmall:
+        case RtfControl::TableCtrlWord::BrdrDashDot:
+        case RtfControl::TableCtrlWord::BrdrDashDotDot:
+        case RtfControl::TableCtrlWord::BrdrTriple:
+        case RtfControl::TableCtrlWord::BrdrThickThinSmall:
+        case RtfControl::TableCtrlWord::BrdrThinThickSmall:
+        case RtfControl::TableCtrlWord::BrdrThinThickThinSmall:
+        case RtfControl::TableCtrlWord::BrdrThickThinMedium:
+        case RtfControl::TableCtrlWord::BrdrThinThickMedium:
+        case RtfControl::TableCtrlWord::BrdrThinThickThinMedium:
+        case RtfControl::TableCtrlWord::BrdrThickThinLarge:
+        case RtfControl::TableCtrlWord::BrdrThinThickLarge:
+        case RtfControl::TableCtrlWord::BrdrThinThickThinLarge:
+        case RtfControl::TableCtrlWord::BrdrWavy:
+        case RtfControl::TableCtrlWord::BrdrDoubleWavy:
+        case RtfControl::TableCtrlWord::BrdrDashDotStr:
+        case RtfControl::TableCtrlWord::BrdrEmboss:
+        case RtfControl::TableCtrlWord::BrdrEngrave:
+            return Side_Undefined;
+        default:
+            return Side_Undefined;
+    }
+}
+
+void RtfParser::FlushPendingParaBorder() {
+    if (!_pendingParaBorder.active) return;
+    BorderStyle style = _pendingParaBorder.style;
+    if (style == BorderStyle::None && _pendingParaBorder.width > 0)
+        style = BorderStyle::Solid;
+    if (style != BorderStyle::None) {
+        const auto writeBorder = [&](ParaBorder& border) {
+            border.style = style;
+            border.width = _pendingParaBorder.width;
+            border.colorIndex = _pendingParaBorder.colorIndex;
+            border.spacing = _pendingParaBorder.spacing;
+        };
+        if (_pendingParaBorder.allSides) {
+            for (ParaBorder& border : _scopes.para.borders) writeBorder(border);
+        } else if (_pendingParaBorder.side != Side_Undefined) {
+            writeBorder(_scopes.para.borders[static_cast<size_t>(_pendingParaBorder.side)]);
+        }
+    }
+    _pendingParaBorder = PendingParaBorder{};
+}
+
+void RtfParser::HandleParaBorderCtrl(RtfControl::TableCtrlWord ctrl, int arg) {
+    if (ctrl == RtfControl::TableCtrlWord::BrdrBetween) {
+        FlushPendingParaBorder();
+        _scopes.para.borderBetween = true;
+        return;
+    }
+    const TableSide side = ParaBorderSideFor(ctrl);
+    if (side != Side_Undefined || ctrl == RtfControl::TableCtrlWord::ParaBorderBox) {
+        FlushPendingParaBorder();
+        _pendingParaBorder.active = true;
+        _pendingParaBorder.side = side;
+        _pendingParaBorder.allSides = (ctrl == RtfControl::TableCtrlWord::ParaBorderBox);
+        _pendingParaBorder.style = BorderStyle::None;
+        _pendingParaBorder.width = 0;
+        _pendingParaBorder.colorIndex = 0;
+        _pendingParaBorder.spacing = 0;
+        return;
+    }
+    if (!_pendingParaBorder.active) return;
+    switch (ctrl) {
+        case RtfControl::TableCtrlWord::BrdrSolid: _pendingParaBorder.style = BorderStyle::Solid; break;
+        case RtfControl::TableCtrlWord::BrdrDouble: _pendingParaBorder.style = BorderStyle::Double; break;
+        case RtfControl::TableCtrlWord::BrdrDotted: _pendingParaBorder.style = BorderStyle::Dotted; break;
+        case RtfControl::TableCtrlWord::BrdrHairline: _pendingParaBorder.style = BorderStyle::Hairline; break;
+        case RtfControl::TableCtrlWord::BrdrThick: _pendingParaBorder.style = BorderStyle::Thick; break;
+        case RtfControl::TableCtrlWord::BrdrShadow: _pendingParaBorder.style = BorderStyle::Shadow; break;
+        case RtfControl::TableCtrlWord::BrdrDashed:
+        case RtfControl::TableCtrlWord::BrdrDash: _pendingParaBorder.style = BorderStyle::Dashed; break;
+        case RtfControl::TableCtrlWord::BrdrNone: _pendingParaBorder.style = BorderStyle::None; break;
+        case RtfControl::TableCtrlWord::BrdrDashSmall: _pendingParaBorder.style = BorderStyle::DashSmall; break;
+        case RtfControl::TableCtrlWord::BrdrDashDot: _pendingParaBorder.style = BorderStyle::DashDot; break;
+        case RtfControl::TableCtrlWord::BrdrDashDotDot: _pendingParaBorder.style = BorderStyle::DashDotDot; break;
+        case RtfControl::TableCtrlWord::BrdrTriple: _pendingParaBorder.style = BorderStyle::Triple; break;
+        case RtfControl::TableCtrlWord::BrdrThickThinSmall: _pendingParaBorder.style = BorderStyle::ThickThinSmall; break;
+        case RtfControl::TableCtrlWord::BrdrThinThickSmall: _pendingParaBorder.style = BorderStyle::ThinThickSmall; break;
+        case RtfControl::TableCtrlWord::BrdrThinThickThinSmall: _pendingParaBorder.style = BorderStyle::ThinThickThinSmall; break;
+        case RtfControl::TableCtrlWord::BrdrThickThinMedium: _pendingParaBorder.style = BorderStyle::ThickThinMedium; break;
+        case RtfControl::TableCtrlWord::BrdrThinThickMedium: _pendingParaBorder.style = BorderStyle::ThinThickMedium; break;
+        case RtfControl::TableCtrlWord::BrdrThinThickThinMedium: _pendingParaBorder.style = BorderStyle::ThinThickThinMedium; break;
+        case RtfControl::TableCtrlWord::BrdrThickThinLarge: _pendingParaBorder.style = BorderStyle::ThickThinLarge; break;
+        case RtfControl::TableCtrlWord::BrdrThinThickLarge: _pendingParaBorder.style = BorderStyle::ThinThickLarge; break;
+        case RtfControl::TableCtrlWord::BrdrThinThickThinLarge: _pendingParaBorder.style = BorderStyle::ThinThickThinLarge; break;
+        case RtfControl::TableCtrlWord::BrdrWavy: _pendingParaBorder.style = BorderStyle::Wavy; break;
+        case RtfControl::TableCtrlWord::BrdrDoubleWavy: _pendingParaBorder.style = BorderStyle::DoubleWavy; break;
+        case RtfControl::TableCtrlWord::BrdrDashDotStr: _pendingParaBorder.style = BorderStyle::DashDotStr; break;
+        case RtfControl::TableCtrlWord::BrdrEmboss: _pendingParaBorder.style = BorderStyle::Emboss; break;
+        case RtfControl::TableCtrlWord::BrdrEngrave: _pendingParaBorder.style = BorderStyle::Engrave; break;
+        case RtfControl::TableCtrlWord::BrdrWidth:
+            if (arg >= 0) _pendingParaBorder.width = arg;
+            break;
+        case RtfControl::TableCtrlWord::BrdrColor:
+            if (arg >= 0) _pendingParaBorder.colorIndex = arg;
+            break;
+        case RtfControl::TableCtrlWord::BrdrSpacing:
+            if (arg >= 0) _pendingParaBorder.spacing = arg;
+            break;
+        // Sides, \box and \brdrbtw are handled before this switch; all
+        // remaining table words have no paragraph-border meaning.
+        case RtfControl::TableCtrlWord::Trowd:
+        case RtfControl::TableCtrlWord::Cellx:
+        case RtfControl::TableCtrlWord::Cell:
+        case RtfControl::TableCtrlWord::Row:
+        case RtfControl::TableCtrlWord::Intbl:
+        case RtfControl::TableCtrlWord::ClShading:
+        case RtfControl::TableCtrlWord::ClVertAlignTop:
+        case RtfControl::TableCtrlWord::ClVertAlignCenter:
+        case RtfControl::TableCtrlWord::ClVertAlignBottom:
+        case RtfControl::TableCtrlWord::ClBorderLeft:
+        case RtfControl::TableCtrlWord::ClBorderTop:
+        case RtfControl::TableCtrlWord::ClBorderRight:
+        case RtfControl::TableCtrlWord::ClBorderBottom:
+        case RtfControl::TableCtrlWord::ClMerge:
+        case RtfControl::TableCtrlWord::ClPadLeft:
+        case RtfControl::TableCtrlWord::ClPadTop:
+        case RtfControl::TableCtrlWord::ClPadRight:
+        case RtfControl::TableCtrlWord::ClPadBottom:
+        case RtfControl::TableCtrlWord::TrPadLeft:
+        case RtfControl::TableCtrlWord::TrPadTop:
+        case RtfControl::TableCtrlWord::TrPadRight:
+        case RtfControl::TableCtrlWord::TrPadBottom:
+        case RtfControl::TableCtrlWord::TrAlignLeft:
+        case RtfControl::TableCtrlWord::TrAlignCenter:
+        case RtfControl::TableCtrlWord::TrAlignRight:
+        case RtfControl::TableCtrlWord::TrLeft:
+        case RtfControl::TableCtrlWord::TrWidth:
+        case RtfControl::TableCtrlWord::TrBorderLeft:
+        case RtfControl::TableCtrlWord::TrBorderTop:
+        case RtfControl::TableCtrlWord::TrBorderRight:
+        case RtfControl::TableCtrlWord::TrBorderBottom:
+        case RtfControl::TableCtrlWord::ParaBorderTop:
+        case RtfControl::TableCtrlWord::ParaBorderBottom:
+        case RtfControl::TableCtrlWord::ParaBorderLeft:
+        case RtfControl::TableCtrlWord::ParaBorderRight:
+        case RtfControl::TableCtrlWord::ParaBorderBox:
+        case RtfControl::TableCtrlWord::BrdrBetween:
+            break;
+    }
+}
+
 void RtfParser::Dispatch(const RtfControl& ctrl, int arg) {
+    if (!IsParaBorderCtrl(ctrl)) FlushPendingParaBorder();
     switch (ctrl.action) {
     case RtfControl::Action::ToggleCharProp: {
         FinalizeRun();
@@ -231,6 +507,10 @@ void RtfParser::Dispatch(const RtfControl& ctrl, int arg) {
     case RtfControl::Action::TableControl:
         break;
     case RtfControl::Action::TableControlWord:
+        if (!_tableParser.InTable() && IsParaBorderCtrl(ctrl)) {
+            HandleParaBorderCtrl(ctrl.value.tableCtrlWord, arg);
+            return;
+        }
         if (ctrl.value.tableCtrlWord == RtfControl::TableCtrlWord::Trowd) {
             if (!_tableParser.InTable()) {
                 FinalizeRun();
@@ -313,6 +593,7 @@ void RtfParser::Parse() {
     if (_tableParser.InTable() && _input.IsEof()) {
         _tableParser.FlushOnEof();
     }
+    if (_groupDepth == 0) FlushPendingParaBorder();
 }
 
 void RtfParser::ParseGroup() {
@@ -406,6 +687,7 @@ void RtfParser::PushState() {
 
 void RtfParser::RestoreState() {
     FinalizeRun();
+    FlushPendingParaBorder();
     // Save document-level group-persistent values when exiting outermost group
     if (_groupDepth == 1) {
         _doc.defaultFontIndex = _scopes.deff;

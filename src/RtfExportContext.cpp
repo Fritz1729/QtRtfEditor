@@ -141,6 +141,20 @@ void EmitParaFormatting(ostringstream& out, const QTextBlockFormat& blockFmt) {
     if (paginationFlags & ParaPaginationKeepNext) out << "\\keepn ";
     if (paginationFlags & ParaPaginationNoWidCtlPar) out << "\\nowidctlpar ";
     if (paginationFlags & ParaPaginationNoLine) out << "\\noline ";
+    if (blockFmt.property(UserPropParaBorderBetween).toBool())
+        out << "\\brdrbtw ";
+    if (blockFmt.hasProperty(UserPropParaBorders)) {
+        const std::array<ParaBorder, 4> borders =
+            DecodeParaBorders(blockFmt.property(UserPropParaBorders).toString());
+        for (size_t i = 0; i < borders.size(); ++i) {
+            if (borders[i].style == BorderStyle::None) continue;
+            out << kParaBorderSideTags[i] << ParaBorderStyleTag(borders[i].style);
+            if (borders[i].width != 0) out << "\\brdrw" << borders[i].width;
+            if (borders[i].spacing != 0) out << "\\brsp" << borders[i].spacing;
+            if (borders[i].colorIndex != 0) out << "\\brdrcf" << borders[i].colorIndex;
+            out << ' ';
+        }
+    }
     EmitTwipsTag(out, blockFmt.leftMargin(), "li");
     EmitTwipsTag(out, blockFmt.textIndent(), "fi");
     EmitTwipsTag(out, blockFmt.rightMargin(), "ri");
@@ -194,6 +208,10 @@ bool NeedsParaReset(const QTextBlockFormat& last, const QTextBlockFormat& blockF
         blockFmt.lineHeight() != last.lineHeight() ||
         blockFmt.property(UserPropParaPaginationFlags).toInt() !=
             last.property(UserPropParaPaginationFlags).toInt() ||
+        blockFmt.property(UserPropParaBorders).toString() !=
+            last.property(UserPropParaBorders).toString() ||
+        blockFmt.property(UserPropParaBorderBetween).toBool() !=
+            last.property(UserPropParaBorderBetween).toBool() ||
         blockFmt.property(UserPropSlTwips).toInt() !=
             last.property(UserPropSlTwips).toInt() ||
         blockFmt.hasProperty(UserPropSlMult) != last.hasProperty(UserPropSlMult) ||
@@ -211,6 +229,8 @@ void EmitParaFormattingIfNeeded(ostringstream& out, const QTextBlockFormat& bloc
         blockFmt.bottomMargin() != 0 ||
         blockFmt.lineHeightType() == QTextBlockFormat::FixedHeight ||
         blockFmt.property(UserPropParaPaginationFlags).toInt() != 0 ||
+        blockFmt.hasProperty(UserPropParaBorders) ||
+        blockFmt.property(UserPropParaBorderBetween).toBool() ||
         !blockFmt.tabPositions().isEmpty();
     bool reset = lastParaFmtSet && NeedsParaReset(lastParaFmt, blockFmt);
     if (hasParaFormatting || reset) {

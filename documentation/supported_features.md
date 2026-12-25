@@ -21,6 +21,8 @@ superscript/subscript (`\nosupersub` clears both), capitalization (all caps, sma
 
 alignment (left, center, right, justified), left indent, first-line indent, right indent,
 spacing before/after, line height (fixed), tab stops (left, center, right),
+per-side borders (`\brdrt`/`\brdrb`/`\brdrl`/`\brdrr`, `\box`, `\brdrbtw` with style, width, color, spacing;
+preserved via a block property, Qt has no paragraph-border API),
 lists (bullet, number, letter, roman)
 
 ### Unicode & Symbols

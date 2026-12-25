@@ -54,6 +54,37 @@ constexpr TableSide CtrlWordToSide(RtfControl::TableCtrlWord ctrl) {
         case RtfControl::TableCtrlWord::TrAlignRight:
         case RtfControl::TableCtrlWord::TrLeft:
         case RtfControl::TableCtrlWord::TrWidth:
+        case RtfControl::TableCtrlWord::ParaBorderTop:
+        case RtfControl::TableCtrlWord::ParaBorderBottom:
+        case RtfControl::TableCtrlWord::ParaBorderLeft:
+        case RtfControl::TableCtrlWord::ParaBorderRight:
+        case RtfControl::TableCtrlWord::BrdrDouble:
+        case RtfControl::TableCtrlWord::BrdrDotted:
+        case RtfControl::TableCtrlWord::BrdrHairline:
+        case RtfControl::TableCtrlWord::BrdrThick:
+        case RtfControl::TableCtrlWord::BrdrShadow:
+        case RtfControl::TableCtrlWord::BrdrDash:
+        case RtfControl::TableCtrlWord::BrdrSpacing:
+        case RtfControl::TableCtrlWord::ParaBorderBox:
+        case RtfControl::TableCtrlWord::BrdrBetween:
+        case RtfControl::TableCtrlWord::BrdrDashSmall:
+        case RtfControl::TableCtrlWord::BrdrDashDot:
+        case RtfControl::TableCtrlWord::BrdrDashDotDot:
+        case RtfControl::TableCtrlWord::BrdrTriple:
+        case RtfControl::TableCtrlWord::BrdrThickThinSmall:
+        case RtfControl::TableCtrlWord::BrdrThinThickSmall:
+        case RtfControl::TableCtrlWord::BrdrThinThickThinSmall:
+        case RtfControl::TableCtrlWord::BrdrThickThinMedium:
+        case RtfControl::TableCtrlWord::BrdrThinThickMedium:
+        case RtfControl::TableCtrlWord::BrdrThinThickThinMedium:
+        case RtfControl::TableCtrlWord::BrdrThickThinLarge:
+        case RtfControl::TableCtrlWord::BrdrThinThickLarge:
+        case RtfControl::TableCtrlWord::BrdrThinThickThinLarge:
+        case RtfControl::TableCtrlWord::BrdrWavy:
+        case RtfControl::TableCtrlWord::BrdrDoubleWavy:
+        case RtfControl::TableCtrlWord::BrdrDashDotStr:
+        case RtfControl::TableCtrlWord::BrdrEmboss:
+        case RtfControl::TableCtrlWord::BrdrEngrave:
         default:
             return Side_Undefined;
     }
@@ -172,7 +203,110 @@ void TableParser::HandleControl(RtfControl::TableCtrlWord ctrl, int arg) {
         break;
 
     case RtfControl::TableCtrlWord::BrdrDashed:
+    case RtfControl::TableCtrlWord::BrdrDash:
         _pendingBorder.style = BorderStyle::Dashed;
+        break;
+
+    case RtfControl::TableCtrlWord::BrdrDouble:
+        _pendingBorder.style = BorderStyle::Double;
+        break;
+
+    case RtfControl::TableCtrlWord::BrdrDotted:
+        _pendingBorder.style = BorderStyle::Dotted;
+        break;
+
+    case RtfControl::TableCtrlWord::BrdrHairline:
+        _pendingBorder.style = BorderStyle::Hairline;
+        break;
+
+    case RtfControl::TableCtrlWord::BrdrThick:
+        _pendingBorder.style = BorderStyle::Thick;
+        break;
+
+    case RtfControl::TableCtrlWord::BrdrShadow:
+        _pendingBorder.style = BorderStyle::Shadow;
+        break;
+
+    case RtfControl::TableCtrlWord::BrdrDashSmall:
+        _pendingBorder.style = BorderStyle::DashSmall;
+        break;
+
+    case RtfControl::TableCtrlWord::BrdrDashDot:
+        _pendingBorder.style = BorderStyle::DashDot;
+        break;
+
+    case RtfControl::TableCtrlWord::BrdrDashDotDot:
+        _pendingBorder.style = BorderStyle::DashDotDot;
+        break;
+
+    case RtfControl::TableCtrlWord::BrdrTriple:
+        _pendingBorder.style = BorderStyle::Triple;
+        break;
+
+    case RtfControl::TableCtrlWord::BrdrThickThinSmall:
+        _pendingBorder.style = BorderStyle::ThickThinSmall;
+        break;
+
+    case RtfControl::TableCtrlWord::BrdrThinThickSmall:
+        _pendingBorder.style = BorderStyle::ThinThickSmall;
+        break;
+
+    case RtfControl::TableCtrlWord::BrdrThinThickThinSmall:
+        _pendingBorder.style = BorderStyle::ThinThickThinSmall;
+        break;
+
+    case RtfControl::TableCtrlWord::BrdrThickThinMedium:
+        _pendingBorder.style = BorderStyle::ThickThinMedium;
+        break;
+
+    case RtfControl::TableCtrlWord::BrdrThinThickMedium:
+        _pendingBorder.style = BorderStyle::ThinThickMedium;
+        break;
+
+    case RtfControl::TableCtrlWord::BrdrThinThickThinMedium:
+        _pendingBorder.style = BorderStyle::ThinThickThinMedium;
+        break;
+
+    case RtfControl::TableCtrlWord::BrdrThickThinLarge:
+        _pendingBorder.style = BorderStyle::ThickThinLarge;
+        break;
+
+    case RtfControl::TableCtrlWord::BrdrThinThickLarge:
+        _pendingBorder.style = BorderStyle::ThinThickLarge;
+        break;
+
+    case RtfControl::TableCtrlWord::BrdrThinThickThinLarge:
+        _pendingBorder.style = BorderStyle::ThinThickThinLarge;
+        break;
+
+    case RtfControl::TableCtrlWord::BrdrWavy:
+        _pendingBorder.style = BorderStyle::Wavy;
+        break;
+
+    case RtfControl::TableCtrlWord::BrdrDoubleWavy:
+        _pendingBorder.style = BorderStyle::DoubleWavy;
+        break;
+
+    case RtfControl::TableCtrlWord::BrdrDashDotStr:
+        _pendingBorder.style = BorderStyle::DashDotStr;
+        break;
+
+    case RtfControl::TableCtrlWord::BrdrEmboss:
+        _pendingBorder.style = BorderStyle::Emboss;
+        break;
+
+    case RtfControl::TableCtrlWord::BrdrEngrave:
+        _pendingBorder.style = BorderStyle::Engrave;
+        break;
+
+    // Paragraph border segments and spacing have no table-border meaning.
+    case RtfControl::TableCtrlWord::ParaBorderTop:
+    case RtfControl::TableCtrlWord::ParaBorderBottom:
+    case RtfControl::TableCtrlWord::ParaBorderLeft:
+    case RtfControl::TableCtrlWord::ParaBorderRight:
+    case RtfControl::TableCtrlWord::ParaBorderBox:
+    case RtfControl::TableCtrlWord::BrdrBetween:
+    case RtfControl::TableCtrlWord::BrdrSpacing:
         break;
 
     case RtfControl::TableCtrlWord::ClPadLeft:

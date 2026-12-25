@@ -68,7 +68,82 @@ enum class BorderStyle : uint8_t {
     None = 0,
     Solid = 1,
     Dashed = 2,
+    Double = 3,
+    Dotted = 4,
+    Hairline = 5,
+    Thick = 6,
+    Shadow = 7,
+    DashSmall = 8,
+    DashDot = 9,
+    DashDotDot = 10,
+    Triple = 11,
+    ThickThinSmall = 12,
+    ThinThickSmall = 13,
+    ThinThickThinSmall = 14,
+    ThickThinMedium = 15,
+    ThinThickMedium = 16,
+    ThinThickThinMedium = 17,
+    ThickThinLarge = 18,
+    ThinThickLarge = 19,
+    ThinThickThinLarge = 20,
+    Wavy = 21,
+    DoubleWavy = 22,
+    DashDotStr = 23,
+    Emboss = 24,
+    Engrave = 25,
 };
+
+// One side of a paragraph border (\brdrt/\brdrb/\brdrl/\brdrr). The width
+// is kept in the raw \brdrwN units (eighth-points, as table borders use);
+// the color is a \brdrcf index into the document color table; the spacing
+// is the \brspN distance in twips between the border and the paragraph.
+struct ParaBorder {
+    BorderStyle style = BorderStyle::None;
+    int width = 0;
+    int colorIndex = 0;
+    int spacing = 0;
+
+    bool operator==(const ParaBorder& other) const = default;
+};
+
+// RTF control words for paragraph border sides, indexed by TableSide
+// (left, top, right, bottom).
+constexpr std::array<const char*, 4> kParaBorderSideTags = {{
+    "\\brdrl", "\\brdrt", "\\brdrr", "\\brdrb"
+}};
+
+// RTF <brdrk> control word for a paragraph border style.
+inline const char* ParaBorderStyleTag(BorderStyle style) {
+    switch (style) {
+        case BorderStyle::Solid:    return "\\brdrs";
+        case BorderStyle::Dashed:   return "\\brdrdash";
+        case BorderStyle::Double:   return "\\brdrdb";
+        case BorderStyle::Dotted:   return "\\brdrdot";
+        case BorderStyle::Hairline: return "\\brdrhair";
+        case BorderStyle::Thick:    return "\\brdrth";
+        case BorderStyle::Shadow:   return "\\brdrsh";
+        case BorderStyle::DashSmall: return "\\brdrdashsm";
+        case BorderStyle::DashDot:  return "\\brdrdashd";
+        case BorderStyle::DashDotDot: return "\\brdrdashdd";
+        case BorderStyle::Triple:   return "\\brdrtriple";
+        case BorderStyle::ThickThinSmall: return "\\brdrtnthsg";
+        case BorderStyle::ThinThickSmall: return "\\brdrthtnsg";
+        case BorderStyle::ThinThickThinSmall: return "\\brdrtnthtnsg";
+        case BorderStyle::ThickThinMedium: return "\\brdrtnthmg";
+        case BorderStyle::ThinThickMedium: return "\\brdrthtnmg";
+        case BorderStyle::ThinThickThinMedium: return "\\brdrtnthtnmg";
+        case BorderStyle::ThickThinLarge: return "\\brdrtnthlg";
+        case BorderStyle::ThinThickLarge: return "\\brdrthtnlg";
+        case BorderStyle::ThinThickThinLarge: return "\\brdrtnthtnlg";
+        case BorderStyle::Wavy:     return "\\brdrwavy";
+        case BorderStyle::DoubleWavy: return "\\brdrwavydb";
+        case BorderStyle::DashDotStr: return "\\brdrdashdotstr";
+        case BorderStyle::Emboss:   return "\\brdremboss";
+        case BorderStyle::Engrave:  return "\\brdrengrave";
+        case BorderStyle::None:
+        default:                    return "";
+    }
+}
 
 struct TableCellBorders {
     int leftWidth = 0;
@@ -244,6 +319,14 @@ struct ParagraphFormat {
     bool noWidCtlPar = false; // Widow/orphan control off: a single line may be stranded at a page edge
     bool noLine = false;      // Exclude this paragraph from line numbering
     Qt::LayoutDirection layoutDirection = Qt::LeftToRight;  // Base direction of the paragraph text (RTL for Arabic/Hebrew etc.)
+    // Borders per side, indexed by TableSide (left, top, right, bottom).
+    // Qt has no paragraph-border API, so they are carried in a block
+    // property (UserPropParaBorders) between import and export.
+    std::array<ParaBorder, 4> borders{};
+    // \brdrbtw: borders apply to this paragraph individually instead of
+    // being merged into the group of consecutive identically bordered
+    // paragraphs.
+    bool borderBetween = false;
     std::vector<TabStop> tabStops;
 
     bool operator==(const ParagraphFormat& other) const = default;
