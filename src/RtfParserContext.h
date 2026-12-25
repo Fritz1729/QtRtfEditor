@@ -17,6 +17,7 @@ struct FormatScopesState {
     RtfRunFormat format{};
     ParagraphFormat para{};
     Qt::Alignment tabAlign = Qt::AlignLeft;
+    TabLeader tabLeader = TabLeader::None;
     int deff = 0;
     int deftab = kDefaultTabStopTwips;  // RTF 1.9.1 spec default: 720 twips (0.5 inch)
     int uc = 1;                         // RTF spec default: 1 fallback byte after \uXXXX

@@ -185,23 +185,31 @@ void EmitParaFormatting(ostringstream& out, const QTextBlockFormat& blockFmt) {
         }
     }
     const QList<QTextOption::Tab> tabs = blockFmt.tabPositions();
+    const std::vector<TabLeader> leaders = blockFmt.hasProperty(UserPropParaTabLeaders)
+        ? DecodeTabLeaders(blockFmt.property(UserPropParaTabLeaders).toString())
+        : std::vector<TabLeader>{};
+    auto leaderIt = leaders.begin();
     for (const QTextOption::Tab& tab : tabs) {
         const int twips = PointsToTwips(tab.position);
         switch (tab.type) {
-        case QTextOption::LeftTab:
-            out << "\\tx" << twips;
-            break;
         case QTextOption::RightTab:
-            out << "\\tqr\\tx" << twips;
+            out << "\\tqr";
             break;
         case QTextOption::CenterTab:
-            out << "\\tqc\\tx" << twips;
+            out << "\\tqc";
             break;
+        case QTextOption::LeftTab:
         case QTextOption::DelimiterTab:
         default:
-            out << "\\tx" << twips;
             break;
         }
+        if (leaderIt != leaders.end()) {
+            if (*leaderIt != TabLeader::None) {
+                out << TabLeaderTag(*leaderIt);
+            }
+            ++leaderIt;
+        }
+        out << "\\tx" << twips;
     }
 }
 
@@ -226,6 +234,8 @@ bool NeedsParaReset(const QTextBlockFormat& last, const QTextBlockFormat& blockF
             last.property(UserPropParaBorderBetween).toBool() ||
         blockFmt.property(UserPropParaShading).toString() !=
             last.property(UserPropParaShading).toString() ||
+        blockFmt.property(UserPropParaTabLeaders).toString() !=
+            last.property(UserPropParaTabLeaders).toString() ||
         blockFmt.property(UserPropSlTwips).toInt() !=
             last.property(UserPropSlTwips).toInt() ||
         blockFmt.hasProperty(UserPropSlMult) != last.hasProperty(UserPropSlMult) ||
@@ -246,6 +256,7 @@ void EmitParaFormattingIfNeeded(ostringstream& out, const QTextBlockFormat& bloc
         blockFmt.hasProperty(UserPropParaBorders) ||
         blockFmt.property(UserPropParaBorderBetween).toBool() ||
         blockFmt.hasProperty(UserPropParaShading) ||
+        blockFmt.hasProperty(UserPropParaTabLeaders) ||
         !blockFmt.tabPositions().isEmpty();
     bool reset = lastParaFmtSet && NeedsParaReset(lastParaFmt, blockFmt);
     if (hasParaFormatting || reset) {

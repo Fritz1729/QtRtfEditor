@@ -64,6 +64,7 @@ std::pair<std::string, int> ParseControlWordWithArg(InputReader& input) {
 
 void ResetListAndTabState(FormatScopes& scopes, ListState& list) {
     scopes.tabAlign = Qt::AlignLeft;
+    scopes.tabLeader = TabLeader::None;
     list.listId = 0;
     list.listLevel = 0;
     list.listStyle = RtfListStyle::None;

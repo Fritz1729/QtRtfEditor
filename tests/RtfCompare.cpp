@@ -544,7 +544,9 @@ static RtfCompareResult DoCompareDocuments(const RtfDocument& a, const RtfDocume
                                  "]: position(" + std::to_string(paraA.format.tabStops[t].position) +
                                  "/" + std::to_string(paraB.format.tabStops[t].position) +
                                  ") align(" + std::to_string(paraA.format.tabStops[t].alignment) +
-                                 "/" + std::to_string(paraB.format.tabStops[t].alignment) + ")";
+                                 "/" + std::to_string(paraB.format.tabStops[t].alignment) +
+                                 ") leader(" + std::to_string(static_cast<int>(paraA.format.tabStops[t].leader)) +
+                                 "/" + std::to_string(static_cast<int>(paraB.format.tabStops[t].leader)) + ")";
                         return RtfCompareResult::StructuralDiff;
                     }
                 }

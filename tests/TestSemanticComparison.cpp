@@ -297,6 +297,10 @@ private slots:
     void ParaShadingPatternRoundtrip();
     void DifferentParaShading();
     void DifferentParaShadingColor();
+    void TabLeaderDotsParse();
+    void TabLeaderOtherParse();
+    void TabLeaderRoundtrip();
+    void DifferentTabLeader();
     void TwipsUnitsImportTabStop();
     void TwipsUnitsImportCellPadding();
     void TwipsUnitsExportMargins();
@@ -1888,6 +1892,39 @@ void TestSemanticComparison::DifferentParaShading() {
 void TestSemanticComparison::DifferentParaShadingColor() {
     std::string rtfA = R"({\rtf1\ansi\deff0\cfpat4\cbpat4\shading10000 Text\par})";
     std::string rtfB = R"({\rtf1\ansi\deff0\cfpat5\cbpat4\shading10000 Text\par})";
+    AssertRtfDifferent(rtfA, rtfB);
+}
+
+void TestSemanticComparison::TabLeaderDotsParse() {
+    RtfDocument doc = RtfParser{}.Parse(
+        R"({\rtf1\ansi\deff0\tqr\tldot\tx10376 Entry\tab 42\par})");
+    const RtfParagraph& para = std::get<RtfParagraph>(doc.elements[0]);
+    QCOMPARE(para.format.tabStops.size(), size_t{1});
+    QCOMPARE(para.format.tabStops[0].position, 10376);
+    QCOMPARE(para.format.tabStops[0].alignment, Qt::AlignRight);
+    QCOMPARE(para.format.tabStops[0].leader, TabLeader::Dots);
+}
+
+void TestSemanticComparison::TabLeaderOtherParse() {
+    RtfDocument doc = RtfParser{}.Parse(
+        R"({\rtf1\ansi\deff0\tlhyph\tx720\tlul\tx1440\tleq\tx2160 Text\par})");
+    const RtfParagraph& para = std::get<RtfParagraph>(doc.elements[0]);
+    QCOMPARE(para.format.tabStops.size(), size_t{3});
+    QCOMPARE(para.format.tabStops[0].leader, TabLeader::Hyphens);
+    QCOMPARE(para.format.tabStops[1].leader, TabLeader::Underline);
+    QCOMPARE(para.format.tabStops[2].leader, TabLeader::EqualSign);
+}
+
+void TestSemanticComparison::TabLeaderRoundtrip() {
+    std::string rtf = R"({\rtf1\ansi\deff0\tqr\tldot\tx10376 Entry\tab 42\par \pard Next\par})";
+    Rte::RichTextEdit editor;
+    editor.Load(rtf, Rte::FormatMode::Rtf);
+    AssertRtfIdentical(rtf, editor.Save(Rte::FormatMode::Rtf));
+}
+
+void TestSemanticComparison::DifferentTabLeader() {
+    std::string rtfA = R"({\rtf1\ansi\deff0\tqr\tldot\tx10376 Entry\tab 42\par})";
+    std::string rtfB = R"({\rtf1\ansi\deff0\tqr\tlhyph\tx10376 Entry\tab 42\par})";
     AssertRtfDifferent(rtfA, rtfB);
 }
 

@@ -119,6 +119,13 @@ constexpr RtfControl rtfControlTableEntries[] = {
     DATA("tabgrid",   Action::TableControl,      0),
     DATA("tableft",   Action::TableControl,      0),
 
+    // Tab stop leader (TabLeader values stored directly in raw)
+    DATA("tldot",    Action::SetTabLeader,     TabLeader::Dots),
+    DATA("tlhyph",   Action::SetTabLeader,     TabLeader::Hyphens),
+    DATA("tlul",     Action::SetTabLeader,     TabLeader::Underline),
+    DATA("tlth",     Action::SetTabLeader,     TabLeader::ThickLine),
+    DATA("tleq",     Action::SetTabLeader,     TabLeader::EqualSign),
+
     // Tab stop position (imperative — pushes to vector)
     DATA("tx",       Action::SetParaProp,      ParaProp::TabStop),
 

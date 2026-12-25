@@ -20,7 +20,9 @@ superscript/subscript (`\nosupersub` clears both), capitalization (all caps, sma
 ### Paragraph Formatting
 
 alignment (left, center, right, justified), left indent, first-line indent, right indent,
-spacing before/after, line height (fixed), tab stops (left, center, right),
+spacing before/after, line height (fixed), tab stops (left, center, right; leaders
+`\tldot`, `\tlhyph`, `\tlul`, `\tlth`, `\tleq` preserved via a block property,
+Qt has no tab-leader API),
 per-side borders (`\brdrt`/`\brdrb`/`\brdrl`/`\brdrr`, `\box`, `\brdrbtw` with style, width, color, spacing;
 preserved via a block property, Qt has no paragraph-border API),
 paragraph shading (`\shading`, `\cfpat`, `\cbpat`, `\bg*` patterns;

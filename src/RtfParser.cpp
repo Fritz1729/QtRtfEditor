@@ -396,8 +396,9 @@ void RtfParser::Dispatch(const RtfControl& ctrl, int arg) {
             break;
         case ParaFieldKind::TabStop:
             if (arg >= 0) {
-                _scopes.para.tabStops.push_back({arg, _scopes.tabAlign});
+                _scopes.para.tabStops.emplace_back(arg, _scopes.tabAlign, _scopes.tabLeader);
                 _scopes.tabAlign = Qt::AlignLeft;
+                _scopes.tabLeader = TabLeader::None;
             }
             break;
         case ParaFieldKind::ListLevel:
@@ -444,6 +445,10 @@ void RtfParser::Dispatch(const RtfControl& ctrl, int arg) {
     }
     case RtfControl::Action::SetTabAlign: {
         _scopes.tabAlign = static_cast<Qt::Alignment>(ctrl.value.raw);
+        break;
+    }
+    case RtfControl::Action::SetTabLeader: {
+        _scopes.tabLeader = static_cast<TabLeader>(ctrl.value.raw);
         break;
     }
     case RtfControl::Action::SetUlStyle: {

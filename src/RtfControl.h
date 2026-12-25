@@ -31,6 +31,7 @@ struct RtfControl {
         HeaderMetadata,
         TableControl,
         SetTabAlign,
+        SetTabLeader,
         TableControlWord,
         GroupPersistent,
         FieldControl,

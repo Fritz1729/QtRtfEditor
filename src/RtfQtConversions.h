@@ -39,6 +39,7 @@ constexpr int UserPropBlockPntextCharFormat = 1019;
 constexpr int UserPropParaBorders = 1020;
 constexpr int UserPropParaBorderBetween = 1021;
 constexpr int UserPropParaShading = 1022;
+constexpr int UserPropParaTabLeaders = 1023;
 constexpr const char* UserPropMetaDefaultLangId = "rtf_meta_defaultLangId";
 constexpr const char* UserPropMetaViewKind = "rtf_meta_viewKind";
 constexpr const char* UserPropMetaUcByteCount = "rtf_meta_ucByteCount";
@@ -234,6 +235,26 @@ inline void DecodeParaShading(const QString& encoded, int& shading, int& fillCol
     fillColorIndex = parts[1].toInt();
     backColorIndex = parts[2].toInt();
     pattern = static_cast<ParaShadingPattern>(parts[3].toInt());
+}
+
+// Tab leaders are stored on the block format as a comma-separated list of
+// TabLeader values, one per tab position (parallel to tabPositions()). Only
+// set when at least one tab has a leader; QTextOption::Tab has no leader
+// field, so this is the only place the leaders survive import.
+inline QString EncodeTabLeaders(const std::vector<TabStop>& tabStops) {
+    QStringList leaders;
+    for (const TabStop& ts : tabStops) {
+        leaders << QString::number(static_cast<int>(ts.leader));
+    }
+    return leaders.join(',');
+}
+
+inline std::vector<TabLeader> DecodeTabLeaders(const QString& encoded) {
+    std::vector<TabLeader> leaders;
+    for (const QString& part : encoded.split(',')) {
+        leaders.push_back(static_cast<TabLeader>(part.toInt()));
+    }
+    return leaders;
 }
 
 inline std::array<ParaBorder, 4> DecodeParaBorders(const QString& encoded) {

@@ -298,9 +298,33 @@ inline int PointsToHalfPoints(double pts) { return lround(pts * 2.0); }
 inline double TwipsToPoints(double twips) { return twips / 20.0; }
 inline double HalfPointsToPoints(double halfPoints) { return halfPoints / 2.0; }
 
+// Leader character drawn between the tab's text and its stop (<tablead>).
+enum class TabLeader : uint8_t {
+    None = 0,
+    Dots,
+    Hyphens,
+    Underline,
+    ThickLine,
+    EqualSign,
+};
+
+// RTF control word for a tab leader.
+inline const char* TabLeaderTag(TabLeader leader) {
+    switch (leader) {
+        case TabLeader::Dots: return "\\tldot";
+        case TabLeader::Hyphens: return "\\tlhyph";
+        case TabLeader::Underline: return "\\tlul";
+        case TabLeader::ThickLine: return "\\tlth";
+        case TabLeader::EqualSign: return "\\tleq";
+        case TabLeader::None:
+        default: return "";
+    }
+}
+
 struct TabStop {
     int position;
     Qt::Alignment alignment = Qt::AlignLeft;
+    TabLeader leader = TabLeader::None;
 
     bool operator==(const TabStop& other) const = default;
 };

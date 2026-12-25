@@ -192,6 +192,13 @@ void BuildParagraph(QTextCursor& cursor, const RtfParagraph& para,
             tabs << QTextOption::Tab(TwipsToPoints(ts.position), type);
         }
         blockFmt.setTabPositions(tabs);
+        const bool anyLeader = std::any_of(para.format.tabStops.begin(),
+                                           para.format.tabStops.end(),
+                                           [](const TabStop& ts) { return ts.leader != TabLeader::None; });
+        if (anyLeader) {
+            blockFmt.setProperty(UserPropParaTabLeaders,
+                                 EncodeTabLeaders(para.format.tabStops));
+        }
     }
 
     // Handle list insertion
