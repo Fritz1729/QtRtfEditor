@@ -186,15 +186,13 @@ static bool CompareFormatSemantic(const RtfRunFormat& fmtA, const RtfRunFormat& 
     effFsA = effA;
     effFsB = effB;
 
-    if (fmtA.colorIndex != fmtB.colorIndex) {
-        if (ReportResolvedColorDiff(loc, "colorIndex", fmtA.colorIndex, fmtB.colorIndex, docA, docB, reason)) return false;
-    }
+    // Always resolve — equal indices may point at different colors
+    // in different color tables
+    if (ReportResolvedColorDiff(loc, "colorIndex", fmtA.colorIndex, fmtB.colorIndex, docA, docB, reason)) return false;
     if (ReportMemberDiff(loc, "superscript", fmtA, fmtB, &RtfRunFormat::superscript, reason)) return false;
     if (ReportMemberDiff(loc, "subscript", fmtA, fmtB, &RtfRunFormat::subscript, reason)) return false;
     if (ReportMemberDiff(loc, "strikeOut", fmtA, fmtB, &RtfRunFormat::strikeOut, reason)) return false;
-    if (fmtA.bgColorIndex != fmtB.bgColorIndex) {
-        if (ReportResolvedColorDiff(loc, "bgColorIndex", fmtA.bgColorIndex, fmtB.bgColorIndex, docA, docB, reason)) return false;
-    }
+    if (ReportResolvedColorDiff(loc, "bgColorIndex", fmtA.bgColorIndex, fmtB.bgColorIndex, docA, docB, reason)) return false;
     if (ReportIntDiff(loc, "underlineStyle", static_cast<int>(fmtA.underlineStyle),
                                    static_cast<int>(fmtB.underlineStyle), reason)) return false;
     if (ReportIntDiff(loc, "capitalization", static_cast<int>(fmtA.capitalization),

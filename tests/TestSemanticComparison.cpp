@@ -80,6 +80,7 @@ private slots:
     void SemanticColor();
     void SemanticFont();
     void SemanticFontCharset();
+    void SemanticSplitRun();
 
     // False negative guards — must flag as different
     void DifferentAlignment();
@@ -89,6 +90,12 @@ private slots:
     void DifferentSubscript();
     void DifferentFontSize();
     void DifferentFontCharset();
+    void DifferentSplitRunFormat();
+    void DifferentRunColor();
+    void DifferentPaginationFlags();
+    void DifferentListId();
+    void DifferentLayoutDirection();
+    void DifferentFirstBidi();
     void DifferentItalic();
     void DifferentUnderline();
     void DifferentTab();
@@ -275,6 +282,7 @@ private slots:
     void ParaBorderResetByPard();
     void DifferentParaBorder();
     void DifferentParaBorderWidth();
+    void DifferentParaBorderSpacing();
     void DifferentParaBorderColor();
     void SemanticParaBorderColor();
     void ParaBorderBoxParse();
@@ -287,6 +295,7 @@ private slots:
     void ParaShadingPatternParse();
     void DifferentParaShading();
     void DifferentParaShadingColor();
+    void DifferentShadingPattern();
     void SemanticParaShadingColor();
     void TabLeaderDotsParse();
     void TabLeaderOtherParse();
@@ -382,6 +391,67 @@ void TestSemanticComparison::DifferentFontCharset() {
     std::string rtfB = R"({\rtf1\ansi\deff0
 {\fonttbl{\f0\fswiss\fcharset2 Arial;}}
 \f0 Arial\par})";
+    AssertRtfDifferent(rtfA, rtfB);
+}
+
+void TestSemanticComparison::SemanticSplitRun() {
+    // Same text split into two runs with identical format
+    std::string rtfA = R"({\rtf1\ansi\deff0 Hello\par})";
+    std::string rtfB = R"({\rtf1\ansi\deff0 Hel\i0 lo\par})";
+    AssertRtfIdentical(rtfA, rtfB);
+}
+
+void TestSemanticComparison::DifferentSplitRunFormat() {
+    // Split run whose second half has a different format
+    std::string rtfA = R"({\rtf1\ansi\deff0 Hello\par})";
+    std::string rtfB = R"({\rtf1\ansi\deff0 Hel\b lo\b0\par})";
+    AssertRtfDifferent(rtfA, rtfB);
+}
+
+void TestSemanticComparison::DifferentRunColor() {
+    // Same \cf index, different resolved RGB
+    std::string rtfA = R"({\rtf1\ansi\deff0
+{\colortbl ;\red255\green0\blue0;}
+\cf1 Red\par})";
+    std::string rtfB = R"({\rtf1\ansi\deff0
+{\colortbl ;\red0\green255\blue0;}
+\cf1 Red\par})";
+    AssertRtfDifferent(rtfA, rtfB);
+}
+
+void TestSemanticComparison::DifferentPaginationFlags() {
+    std::string rtfA = R"({\rtf1\ansi\deff0\keep\keepn\nowidctlpar\noline Text\par})";
+    std::string rtfB = R"({\rtf1\ansi\deff0 Text\par})";
+    AssertRtfDifferent(rtfA, rtfB);
+}
+
+void TestSemanticComparison::DifferentListId() {
+    std::string rtfA = R"({\rtf1\ansi\deff0{\listtable{\list\listid1\listsimple1{\listlevel{\levelnfc0}}}{\list\listid2\listsimple1{\listlevel{\levelnfc0}}}}{\listid1\listlevel0 Item\par}})";
+    std::string rtfB = R"({\rtf1\ansi\deff0{\listtable{\list\listid1\listsimple1{\listlevel{\levelnfc0}}}{\list\listid2\listsimple1{\listlevel{\levelnfc0}}}}{\listid2\listlevel0 Item\par}})";
+    AssertRtfDifferent(rtfA, rtfB);
+}
+
+void TestSemanticComparison::DifferentLayoutDirection() {
+    std::string rtfA = R"({\rtf1\ansi\deff0\rtlpar Text\par})";
+    std::string rtfB = R"({\rtf1\ansi\deff0 Text\par})";
+    AssertRtfDifferent(rtfA, rtfB);
+}
+
+void TestSemanticComparison::DifferentFirstBidi() {
+    std::string rtfA = R"({\rtf1\fbidis\ansi\deff0 Text\par})";
+    std::string rtfB = R"({\rtf1\ansi\deff0 Text\par})";
+    AssertRtfDifferent(rtfA, rtfB);
+}
+
+void TestSemanticComparison::DifferentParaBorderSpacing() {
+    std::string rtfA = R"({\rtf1\ansi\deff0\brdrr\brdrs\brdrw10\brsp20 Text\par})";
+    std::string rtfB = R"({\rtf1\ansi\deff0\brdrr\brdrs\brdrw10\brsp40 Text\par})";
+    AssertRtfDifferent(rtfA, rtfB);
+}
+
+void TestSemanticComparison::DifferentShadingPattern() {
+    std::string rtfA = R"({\rtf1\ansi\deff0\bghoriz\cfpat1\cbpat2\shading5000 Text\par})";
+    std::string rtfB = R"({\rtf1\ansi\deff0\cfpat1\cbpat2\shading5000 Text\par})";
     AssertRtfDifferent(rtfA, rtfB);
 }
 
