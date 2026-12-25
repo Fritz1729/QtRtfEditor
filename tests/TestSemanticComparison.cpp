@@ -65,6 +65,25 @@ QTextImageFormat FirstImageFormat(const QTextDocument* doc) {
     return QTextImageFormat();
 }
 
+std::string PictHex(const QByteArray& data) {
+    return QString::fromLatin1(data.toHex().data()).toStdString();
+}
+
+std::string MakePictRtf(const QByteArray& data, const std::string& controls = "",
+                        const char* blip = "pngblip") {
+    return "{\\pict\\" + std::string(blip) + controls + " " + PictHex(data) + "}";
+}
+
+RtfDocument ParseSaved(const Rte::RichTextEdit& editor) {
+    return RtfParser{}.Parse(editor.Save(Rte::FormatMode::Rtf));
+}
+
+RtfDocument RoundtripParse(const std::string& rtf) {
+    Rte::RichTextEdit editor;
+    editor.Load(rtf, Rte::FormatMode::Rtf);
+    return ParseSaved(editor);
+}
+
 } // namespace
 
 class TestSemanticComparison : public QObject {
@@ -100,9 +119,8 @@ private slots:
     void DifferentUnderline();
     void DifferentTab();
     void DifferentTabStops();
-    void TabAlignDecimalVsCenter();
-    void TabAlignDecimalVsRight();
-    void TabAlignDecimalVsLeft();
+    void TabAlignDecimal_data();
+    void TabAlignDecimal();
 
     // Group-persistent: \deff — different default font index
     void DifferentDeff();
@@ -450,21 +468,18 @@ void TestSemanticComparison::DifferentTabStops() {
     AssertRtfDifferent(rtfA, rtfB);
 }
 
-void TestSemanticComparison::TabAlignDecimalVsCenter() {
-    std::string rtfA = R"({\rtf1\ansi\deff0\tqd\tx1000 Text\par})";
-    std::string rtfB = R"({\rtf1\ansi\deff0\tqc\tx1000 Text\par})";
-    AssertRtfDifferent(rtfA, rtfB);
+void TestSemanticComparison::TabAlignDecimal_data() {
+    QTest::addColumn<QString>("otherAlign");
+    QTest::newRow("center") << QString("\\tqc");
+    QTest::newRow("right") << QString("\\tqr");
+    QTest::newRow("left") << QString();
 }
 
-void TestSemanticComparison::TabAlignDecimalVsRight() {
+void TestSemanticComparison::TabAlignDecimal() {
+    QFETCH(QString, otherAlign);
     std::string rtfA = R"({\rtf1\ansi\deff0\tqd\tx1000 Text\par})";
-    std::string rtfB = R"({\rtf1\ansi\deff0\tqr\tx1000 Text\par})";
-    AssertRtfDifferent(rtfA, rtfB);
-}
-
-void TestSemanticComparison::TabAlignDecimalVsLeft() {
-    std::string rtfA = R"({\rtf1\ansi\deff0\tqd\tx1000 Text\par})";
-    std::string rtfB = R"({\rtf1\ansi\deff0\tx1000 Text\par})";
+    std::string rtfB = "{\\rtf1\\ansi\\deff0" + otherAlign.toStdString() +
+        R"(\tx1000 Text\par})";
     AssertRtfDifferent(rtfA, rtfB);
 }
 
@@ -621,71 +636,33 @@ void TestSemanticComparison::CbSemantic() {
 void TestSemanticComparison::DifferentImageCount() {
     const QByteArray png1 = EncodeImage(255, 0, 0, "PNG");
     const QByteArray png2 = EncodeImage(255, 0, 0, "PNG");
-
-    std::string rtfA = R"({\rtf1\ansi\deff0)";
-    rtfA += "{\\pict\\pngblip ";
-    rtfA += QString::fromLatin1(png1.toHex().data()).toStdString();
-    rtfA += R"(}\par})";
-
-    std::string rtfB = R"({\rtf1\ansi\deff0)";
-    rtfB += "{\\pict\\pngblip ";
-    rtfB += QString::fromLatin1(png1.toHex().data()).toStdString();
-    rtfB += R"(}\par})";
-    rtfB += "{\\pict\\pngblip ";
-    rtfB += QString::fromLatin1(png2.toHex().data()).toStdString();
-    rtfB += R"(}\par})";
-
+    std::string rtfA = R"({\rtf1\ansi\deff0)" + MakePictRtf(png1) + R"(\par})";
+    std::string rtfB = R"({\rtf1\ansi\deff0)" + MakePictRtf(png1) + MakePictRtf(png2) + R"(\par})";
     AssertRtfDifferent(rtfA, rtfB);
 }
 
 void TestSemanticComparison::DifferentImageFormat() {
     const QByteArray pngData = EncodeImage(255, 0, 0, "PNG");
     const QByteArray bmpData = EncodeImage(255, 0, 0, "BMP");
-
-    std::string rtfA = R"({\rtf1\ansi\deff0)";
-    rtfA += "{\\pict\\pngblip ";
-    rtfA += QString::fromLatin1(pngData.toHex().data()).toStdString();
-    rtfA += R"(}\par})";
-
-    std::string rtfB = R"({\rtf1\ansi\deff0)";
-    rtfB += "{\\pict\\dibitmap ";
-    rtfB += QString::fromLatin1(bmpData.toHex().data()).toStdString();
-    rtfB += R"(}\par})";
-
+    std::string rtfA = R"({\rtf1\ansi\deff0)" + MakePictRtf(pngData) + R"(\par})";
+    std::string rtfB = R"({\rtf1\ansi\deff0)" + MakePictRtf(bmpData, "", "dibitmap") + R"(\par})";
     AssertRtfDifferent(rtfA, rtfB);
 }
 
 void TestSemanticComparison::DifferentImageData() {
     const QByteArray png1 = EncodeImage(255, 0, 0, "PNG");
     const QByteArray png2 = EncodeImage(0, 255, 0, "PNG");
-
-    std::string rtfA = R"({\rtf1\ansi\deff0)";
-    rtfA += "{\\pict\\pngblip ";
-    rtfA += QString::fromLatin1(png1.toHex().data()).toStdString();
-    rtfA += R"(}\par})";
-
-    std::string rtfB = R"({\rtf1\ansi\deff0)";
-    rtfB += "{\\pict\\pngblip ";
-    rtfB += QString::fromLatin1(png2.toHex().data()).toStdString();
-    rtfB += R"(}\par})";
-
+    std::string rtfA = R"({\rtf1\ansi\deff0)" + MakePictRtf(png1) + R"(\par})";
+    std::string rtfB = R"({\rtf1\ansi\deff0)" + MakePictRtf(png2) + R"(\par})";
     AssertRtfDifferent(rtfA, rtfB);
 }
 
 void TestSemanticComparison::SemanticImageData() {
     const QByteArray pngData = EncodeImage(255, 0, 0, "PNG");
-
-    std::string hex = QString::fromLatin1(pngData.toHex().data()).toStdString();
-
-    std::string rtfA = R"({\rtf1\ansi\deff0)";
-    rtfA += "{\\pict\\pngblip\\picwgoal100\\pichgoal100 ";
-    rtfA += hex;
-    rtfA += R"(}\par})";
-
-    std::string rtfB = R"({\rtf1\ansi\deff0)";
-    rtfB += "{\\pict\\pngblip\\picwgoal200\\pichgoal200 ";
-    rtfB += hex;
-    rtfB += R"(}\par})";
+    std::string rtfA = R"({\rtf1\ansi\deff0)" +
+        MakePictRtf(pngData, R"(\picwgoal100\pichgoal100)") + R"(\par})";
+    std::string rtfB = R"({\rtf1\ansi\deff0)" +
+        MakePictRtf(pngData, R"(\picwgoal200\pichgoal200)") + R"(\par})";
 
     // Same image data → Identical (dimensions are not compared semantically)
     AssertRtfIdentical(rtfA, rtfB);
@@ -776,11 +753,8 @@ void TestSemanticComparison::DifferentCellBorders() {
 
 
 void TestSemanticComparison::TableSingleIntblRoundtrip() {
-    Rte::RichTextEdit editor;
-    editor.Load(R"({\rtf1\ansi\deff0{\trowd \cellx2000 \cellx4000 \intbl A\cell B\cell \row}})",
-                Rte::FormatMode::Rtf);
-    const std::string saved = editor.Save(Rte::FormatMode::Rtf);
-    RtfDocument doc = RtfParser{}.Parse(saved);
+    RtfDocument doc = RoundtripParse(
+        R"({\rtf1\ansi\deff0{\trowd \cellx2000 \cellx4000 \intbl A\cell B\cell \row}})");
     QCOMPARE(doc.elements.size(), 1u);
     QVERIFY(std::holds_alternative<RtfTableRowEntry>(doc.elements[0]));
     const auto& row = std::get<RtfTableRowEntry>(doc.elements[0]);
@@ -794,11 +768,8 @@ void TestSemanticComparison::TableSingleIntblRoundtrip() {
 void TestSemanticComparison::TableThenUnformattedParagraph() {
     // The paragraph after a table must not inherit the formatting of the
     // paragraph before the table: the table group restores the stream state.
-    Rte::RichTextEdit editor;
-    editor.Load(R"({\rtf1\ansi\deff0\pard\sa120 Before\par{\trowd \cellx2000 \intbl Cell\cell \row}\pard After\par})",
-                Rte::FormatMode::Rtf);
-    const std::string saved = editor.Save(Rte::FormatMode::Rtf);
-    RtfDocument doc = RtfParser{}.Parse(saved);
+    RtfDocument doc = RoundtripParse(
+        R"({\rtf1\ansi\deff0\pard\sa120 Before\par{\trowd \cellx2000 \intbl Cell\cell \row}\pard After\par})");
     QCOMPARE(doc.elements.size(), 3u);
     QVERIFY(std::holds_alternative<RtfParagraph>(doc.elements[0]));
     QVERIFY(std::holds_alternative<RtfTableRowEntry>(doc.elements[1]));
@@ -1112,7 +1083,7 @@ void TestSemanticComparison::TwipsUnitsFirstLineIndentRoundtrip() {
     QTextBlock block = FindTextBlock(editor.document(), "Text");
     QVERIFY(block.isValid());
     QCOMPARE(static_cast<double>(block.blockFormat().textIndent()), -14.15);
-    RtfDocument doc = RtfParser{}.Parse(editor.Save(Rte::FormatMode::Rtf));
+    RtfDocument doc = ParseSaved(editor);
     const RtfParagraph& para = std::get<RtfParagraph>(doc.elements.front());
     QCOMPARE(para.format.firstLineIndent, -283);
 }
@@ -1126,7 +1097,7 @@ void TestSemanticComparison::NegativeLineHeightRoundtrip() {
     QVERIFY(block.isValid());
     QCOMPARE(block.blockFormat().lineHeightType(), QTextBlockFormat::FixedHeight);
     QCOMPARE(static_cast<double>(block.blockFormat().lineHeight()), 15.6);
-    RtfDocument doc = RtfParser{}.Parse(editor.Save(Rte::FormatMode::Rtf));
+    RtfDocument doc = ParseSaved(editor);
     const RtfParagraph& para = std::get<RtfParagraph>(doc.elements.front());
     QCOMPARE(para.format.lineHeight, -312);
     QCOMPARE(para.format.slMult, 0);
@@ -1140,7 +1111,7 @@ void TestSemanticComparison::PositiveLineHeightSlMult0Roundtrip() {
     QVERIFY(block.isValid());
     QCOMPARE(block.blockFormat().lineHeightType(), QTextBlockFormat::FixedHeight);
     QCOMPARE(static_cast<double>(block.blockFormat().lineHeight()), 9.0);
-    RtfDocument doc = RtfParser{}.Parse(editor.Save(Rte::FormatMode::Rtf));
+    RtfDocument doc = ParseSaved(editor);
     const RtfParagraph& para = std::get<RtfParagraph>(doc.elements.front());
     QCOMPARE(para.format.lineHeight, 180);
     QCOMPARE(para.format.slMult, 0);
@@ -1148,9 +1119,7 @@ void TestSemanticComparison::PositiveLineHeightSlMult0Roundtrip() {
 
 void TestSemanticComparison::ConsecutiveNegativePositiveLineHeight() {
     // Sign change between paragraphs must be re-emitted, not inherited.
-    Rte::RichTextEdit editor;
-    editor.Load(R"({\rtf1\ansi\deff0\sl-312\slmult0 A\par\sl312\slmult0 B\par})", Rte::FormatMode::Rtf);
-    RtfDocument doc = RtfParser{}.Parse(editor.Save(Rte::FormatMode::Rtf));
+    RtfDocument doc = RoundtripParse(R"({\rtf1\ansi\deff0\sl-312\slmult0 A\par\sl312\slmult0 B\par})");
     QCOMPARE(doc.elements.size(), 2u);
     const RtfParagraph& first = std::get<RtfParagraph>(doc.elements[0]);
     const RtfParagraph& second = std::get<RtfParagraph>(doc.elements[1]);
@@ -1162,9 +1131,7 @@ void TestSemanticComparison::ConsecutiveNegativePositiveLineHeight() {
 
 
 void TestSemanticComparison::PaginationFlagsRoundtrip() {
-    Rte::RichTextEdit editor;
-    editor.Load(R"({\rtf1\ansi\deff0\keepn A\par \pard B\par})", Rte::FormatMode::Rtf);
-    RtfDocument doc = RtfParser{}.Parse(editor.Save(Rte::FormatMode::Rtf));
+    RtfDocument doc = RoundtripParse(R"({\rtf1\ansi\deff0\keepn A\par \pard B\par})");
     const RtfParagraph& first = std::get<RtfParagraph>(doc.elements[0]);
     QVERIFY(first.format.keepNext);
     const RtfParagraph& second = std::get<RtfParagraph>(doc.elements[1]);
@@ -1174,10 +1141,7 @@ void TestSemanticComparison::PaginationFlagsRoundtrip() {
 
 
 void TestSemanticComparison::DirectionRoundtrip() {
-    Rte::RichTextEdit editor;
-    editor.Load(R"({\rtf1\ansi\deff0\rtlpar A\rtlch B\ltrch C\par \pard D\par})",
-                Rte::FormatMode::Rtf);
-    RtfDocument doc = RtfParser{}.Parse(editor.Save(Rte::FormatMode::Rtf));
+    RtfDocument doc = RoundtripParse(R"({\rtf1\ansi\deff0\rtlpar A\rtlch B\ltrch C\par \pard D\par})");
     const RtfParagraph& first = std::get<RtfParagraph>(doc.elements[0]);
     QCOMPARE(first.format.layoutDirection, Qt::RightToLeft);
     QCOMPARE(first.runs.size(), 3u);
@@ -1189,9 +1153,7 @@ void TestSemanticComparison::DirectionRoundtrip() {
 }
 
 void TestSemanticComparison::FbidisRoundtrip() {
-    Rte::RichTextEdit editor;
-    editor.Load(R"({\rtf1\fbidis\ansi\deff0 Text\par})", Rte::FormatMode::Rtf);
-    RtfDocument doc = RtfParser{}.Parse(editor.Save(Rte::FormatMode::Rtf));
+    RtfDocument doc = RoundtripParse(R"({\rtf1\fbidis\ansi\deff0 Text\par})");
     QVERIFY(doc.firstBidi);
 }
 
@@ -1314,7 +1276,7 @@ void TestSemanticComparison::TwipsUnitsExportMargins() {
     fmt.setLeftMargin(36.0);
     fmt.setRightMargin(12.0);
     cursor.setBlockFormat(fmt);
-    RtfDocument doc = RtfParser{}.Parse(editor.Save(Rte::FormatMode::Rtf));
+    RtfDocument doc = ParseSaved(editor);
     const RtfParagraph& para = std::get<RtfParagraph>(doc.elements.front());
     QCOMPARE(para.format.leftIndent, 720);
     QCOMPARE(para.format.rightIndent, 240);
@@ -1410,9 +1372,8 @@ void TestSemanticComparison::ExportTableWithoutConstraints() {
 
 void TestSemanticComparison::ImageGoalSizeUsed() {
     const QByteArray pngData = EncodeImage(255, 0, 0, "PNG");
-    const std::string hex = QString::fromLatin1(pngData.toHex().data()).toStdString();
     Rte::RichTextEdit editor;
-    editor.Load("{\\rtf1\\ansi\\deff0{\\pict\\pngblip\\picwgoal400\\pichgoal120 " + hex + "}\\par}",
+    editor.Load(R"({\rtf1\ansi\deff0)" + MakePictRtf(pngData, R"(\picwgoal400\pichgoal120)") + R"(\par})",
                 Rte::FormatMode::Rtf);
     QTextImageFormat fmt = FirstImageFormat(editor.document());
     QVERIFY(fmt.isValid());
@@ -1422,9 +1383,8 @@ void TestSemanticComparison::ImageGoalSizeUsed() {
 
 void TestSemanticComparison::ImagePicSizeScaled() {
     const QByteArray pngData = EncodeImage(255, 0, 0, "PNG");
-    const std::string hex = QString::fromLatin1(pngData.toHex().data()).toStdString();
     Rte::RichTextEdit editor;
-    editor.Load("{\\rtf1\\ansi\\deff0{\\pict\\pngblip\\picw200\\pich100\\picscalex50\\picscaley50 " + hex + "}\\par}",
+    editor.Load(R"({\rtf1\ansi\deff0)" + MakePictRtf(pngData, R"(\picw200\pich100\picscalex50\picscaley50)") + R"(\par})",
                 Rte::FormatMode::Rtf);
     QTextImageFormat fmt = FirstImageFormat(editor.document());
     QVERIFY(fmt.isValid());
@@ -1434,9 +1394,8 @@ void TestSemanticComparison::ImagePicSizeScaled() {
 
 void TestSemanticComparison::ImageGoalWinsOverPic() {
     const QByteArray pngData = EncodeImage(255, 0, 0, "PNG");
-    const std::string hex = QString::fromLatin1(pngData.toHex().data()).toStdString();
     Rte::RichTextEdit editor;
-    editor.Load("{\\rtf1\\ansi\\deff0{\\pict\\pngblip\\picw1000\\pich1000\\picwgoal400\\pichgoal200 " + hex + "}\\par}",
+    editor.Load(R"({\rtf1\ansi\deff0)" + MakePictRtf(pngData, R"(\picw1000\pich1000\picwgoal400\pichgoal200)") + R"(\par})",
                 Rte::FormatMode::Rtf);
     QTextImageFormat fmt = FirstImageFormat(editor.document());
     QVERIFY(fmt.isValid());
@@ -1446,9 +1405,8 @@ void TestSemanticComparison::ImageGoalWinsOverPic() {
 
 void TestSemanticComparison::ExportImageGoalInTwips() {
     const QByteArray pngData = EncodeImage(255, 0, 0, "PNG");
-    const std::string hex = QString::fromLatin1(pngData.toHex().data()).toStdString();
     Rte::RichTextEdit editor;
-    editor.Load("{\\rtf1\\ansi\\deff0{\\pict\\pngblip\\picwgoal400\\pichgoal120 " + hex + "}\\par}",
+    editor.Load(R"({\rtf1\ansi\deff0)" + MakePictRtf(pngData, R"(\picwgoal400\pichgoal120)") + R"(\par})",
                 Rte::FormatMode::Rtf);
     const std::string saved = editor.Save(Rte::FormatMode::Rtf);
     QVERIFY(saved.find("\\picwgoal400") != std::string::npos);

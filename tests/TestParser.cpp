@@ -24,6 +24,20 @@ static bool Throws(F&& fn) {
     return false;
 }
 
+// QVERIFY cannot be used in a value-returning helper, so a violated
+// precondition throws; QTest reports the exception as a test failure.
+const RtfParagraph& OnlyParagraph(const RtfDocument& doc) {
+    if (doc.elements.size() != 1 || !std::holds_alternative<RtfParagraph>(doc.elements[0]))
+        throw std::runtime_error("expected exactly one paragraph");
+    return std::get<RtfParagraph>(doc.elements[0]);
+}
+
+const RtfTableRowEntry& OnlyTableRow(const RtfDocument& doc) {
+    if (doc.elements.size() != 1 || !std::holds_alternative<RtfTableRowEntry>(doc.elements[0]))
+        throw std::runtime_error("expected exactly one table row");
+    return std::get<RtfTableRowEntry>(doc.elements[0]);
+}
+
 } // namespace
 
 class TestParser : public QObject {
@@ -83,14 +97,13 @@ private slots:
     void ColortblMissingTrailingSemicolon();
     void NestedTableThrows();
     void RaggedTableParses();
+    void OnlyParagraphThrowsOnMismatch();
 };
 
 void TestParser::ConsecutiveUlColorIndex() {
     // \ulc0\ulc1 — no intervening text — the format should be ulColorIndex=1
     RtfDocument doc = RtfParser{}.Parse(R"({\rtf1\ansi\deff0{\ul\ulc0\ulc1 Underlined}\ul0\ulc0\par})");
-    QVERIFY(doc.elements.size() >= 1);
-    QVERIFY(std::holds_alternative<RtfParagraph>(doc.elements[0]));
-    const RtfParagraph& para = std::get<RtfParagraph>(doc.elements[0]);
+    const RtfParagraph& para = OnlyParagraph(doc);
     // Only one run with text "Underlined" and ulColorIndex=1
     for (const RtfRun& run : para.runs) {
         if (!run.text.empty()) {
@@ -102,9 +115,7 @@ void TestParser::ConsecutiveUlColorIndex() {
 void TestParser::ConsecutiveUlColorIndexWithText() {
     // \ulc0 A\ulc1 B — two separate runs with different underline colors
     RtfDocument doc = RtfParser{}.Parse(R"({\rtf1\ansi\deff0{\ul\ulc0 A \ulc1 B}\ul0\ulc0\par})");
-    QVERIFY(doc.elements.size() >= 1);
-    QVERIFY(std::holds_alternative<RtfParagraph>(doc.elements[0]));
-    const RtfParagraph& para = std::get<RtfParagraph>(doc.elements[0]);
+    const RtfParagraph& para = OnlyParagraph(doc);
     // Find runs with correct ulColorIndex
     bool foundColor0 = false, foundColor1 = false;
     for (const RtfRun& run : para.runs) {
@@ -124,9 +135,7 @@ void TestParser::ConsecutiveUlColorIndexWithText() {
 void TestParser::ConsecutiveLangId() {
     // \lang1033\lang2057 — no intervening text — the format should be langId=2057
     RtfDocument doc = RtfParser{}.Parse(R"({\rtf1\ansi\deff0{\lang1033\lang2057 English}\lang0\par})");
-    QVERIFY(doc.elements.size() >= 1);
-    QVERIFY(std::holds_alternative<RtfParagraph>(doc.elements[0]));
-    const RtfParagraph& para = std::get<RtfParagraph>(doc.elements[0]);
+    const RtfParagraph& para = OnlyParagraph(doc);
     for (const RtfRun& run : para.runs) {
         if (!run.text.empty()) {
             QCOMPARE(run.format.langId, 2057);
@@ -137,9 +146,7 @@ void TestParser::ConsecutiveLangId() {
 void TestParser::ConsecutiveLangIdWithText() {
     // \lang1033 A\lang2057 B — two separate runs with different language IDs
     RtfDocument doc = RtfParser{}.Parse(R"({\rtf1\ansi\deff0{\lang1033 US \lang2057 UK}\lang0\par})");
-    QVERIFY(doc.elements.size() >= 1);
-    QVERIFY(std::holds_alternative<RtfParagraph>(doc.elements[0]));
-    const RtfParagraph& para = std::get<RtfParagraph>(doc.elements[0]);
+    const RtfParagraph& para = OnlyParagraph(doc);
     bool found1033 = false, found2057 = false;
     for (const RtfRun& run : para.runs) {
         if (run.text.find("US") != std::string::npos && run.text.find("UK") == std::string::npos) {
@@ -158,9 +165,7 @@ void TestParser::ConsecutiveLangIdWithText() {
 void TestParser::ConsecutiveHighlightIndex() {
     // \highlight0\highlight2 — no intervening text — the format should be highlightIndex=2
     RtfDocument doc = RtfParser{}.Parse(R"({\rtf1\ansi\deff0{\highlight0\highlight2 Highlighted}\highlight0\par})");
-    QVERIFY(doc.elements.size() >= 1);
-    QVERIFY(std::holds_alternative<RtfParagraph>(doc.elements[0]));
-    const RtfParagraph& para = std::get<RtfParagraph>(doc.elements[0]);
+    const RtfParagraph& para = OnlyParagraph(doc);
     for (const RtfRun& run : para.runs) {
         if (!run.text.empty()) {
             QCOMPARE(run.format.highlightIndex, 2);
@@ -171,9 +176,7 @@ void TestParser::ConsecutiveHighlightIndex() {
 void TestParser::ConsecutiveHighlightIndexWithText() {
     // \highlight1 A\highlight2 B — two separate runs with different highlight colors
     RtfDocument doc = RtfParser{}.Parse(R"({\rtf1\ansi\deff0{\highlight1 First \highlight2 Second}\highlight0\par})");
-    QVERIFY(doc.elements.size() >= 1);
-    QVERIFY(std::holds_alternative<RtfParagraph>(doc.elements[0]));
-    const RtfParagraph& para = std::get<RtfParagraph>(doc.elements[0]);
+    const RtfParagraph& para = OnlyParagraph(doc);
     bool foundH1 = false, foundH2 = false;
     for (const RtfRun& run : para.runs) {
         if (run.text.find("First") != std::string::npos && run.text.find("Second") == std::string::npos) {
@@ -193,9 +196,7 @@ void TestParser::EscapedBackslash() {
     // \\ produces a literal backslash character
     std::string rtfA = R"({\rtf1\ansi\deff0 Path: C:\\Users\\test\par})";
     RtfDocument doc = RtfParser{}.Parse(rtfA);
-    QVERIFY(doc.elements.size() >= 1);
-    QVERIFY(std::holds_alternative<RtfParagraph>(doc.elements[0]));
-    const RtfParagraph& para = std::get<RtfParagraph>(doc.elements[0]);
+    const RtfParagraph& para = OnlyParagraph(doc);
     bool found = false;
     for (const RtfRun& run : para.runs) {
         if (run.text.find("C:\\Users\\test") != std::string::npos) {
@@ -210,9 +211,7 @@ void TestParser::EscapedBackslashWithBraces() {
     // \\{ and \\} produce literal \{ and \} (not backslash + group delimiter)
     std::string rtfA = R"({\rtf1\ansi\deff0 Set: K[x]\\{0\\}\par})";
     RtfDocument doc = RtfParser{}.Parse(rtfA);
-    QVERIFY(doc.elements.size() >= 1);
-    QVERIFY(std::holds_alternative<RtfParagraph>(doc.elements[0]));
-    const RtfParagraph& para = std::get<RtfParagraph>(doc.elements[0]);
+    const RtfParagraph& para = OnlyParagraph(doc);
     bool found = false;
     for (const RtfRun& run : para.runs) {
         if (run.text.find("K[x]\\{0\\}") != std::string::npos) {
@@ -244,9 +243,7 @@ void TestParser::WhitespaceAfterToggleOff() {
     // remains as content.
     std::string rtf = R"({\rtf1\ansi\deff0 Test \b bold\b0  regular\par})";
     RtfDocument doc = RtfParser{}.Parse(rtf);
-    QVERIFY(doc.elements.size() >= 1);
-    QVERIFY(std::holds_alternative<RtfParagraph>(doc.elements[0]));
-    const RtfParagraph& para = std::get<RtfParagraph>(doc.elements[0]);
+    const RtfParagraph& para = OnlyParagraph(doc);
     QVERIFY(para.runs.size() >= 3);
 
     // Find the "regular" run — it should start with a space
@@ -265,9 +262,7 @@ void TestParser::UlNone() {
     // \ulnone must turn off underline, not turn it on
     std::string rtf = R"({\rtf1\ansi\deff0 Text {\ul underlined\ulnone} normal\par})";
     RtfDocument doc = RtfParser{}.Parse(rtf);
-    QVERIFY(doc.elements.size() >= 1);
-    QVERIFY(std::holds_alternative<RtfParagraph>(doc.elements[0]));
-    const RtfParagraph& para = std::get<RtfParagraph>(doc.elements[0]);
+    const RtfParagraph& para = OnlyParagraph(doc);
     QVERIFY(para.runs.size() >= 3);
 
     bool foundUnderlined = false;
@@ -291,9 +286,7 @@ void TestParser::UcSkipChars() {
     // without being treated as content. \u252 is ì (Latin small i with grave).
     // The fallback "???" here is 2 bytes that should be consumed.
     RtfDocument doc = RtfParser{}.Parse(R"({\rtf1\ansi\deff0\uc2\u252 AB\par})");
-    QCOMPARE(doc.elements.size(), 1u);
-    QVERIFY(std::holds_alternative<RtfParagraph>(doc.elements[0]));
-    const RtfParagraph& para = std::get<RtfParagraph>(doc.elements[0]);
+    const RtfParagraph& para = OnlyParagraph(doc);
     // The fallback bytes "AB" should have been skipped — no content after the char
     // Only the Unicode char should be in the text, no "AB"
     for (const RtfRun& run : para.runs) {
@@ -322,9 +315,7 @@ void TestParser::StarGroupSkippedSilently() {
     // silently skipped — not recorded as unknown tags
     RtfDocument doc = RtfParser{}.Parse(R"({\rtf1\ansi\deff0{\*\unknownword garbage} Text\par})");
     QVERIFY(doc.unknownTags.empty());
-    QCOMPARE(doc.elements.size(), 1u);
-    QVERIFY(std::holds_alternative<RtfParagraph>(doc.elements[0]));
-    const RtfParagraph& para = std::get<RtfParagraph>(doc.elements[0]);
+    const RtfParagraph& para = OnlyParagraph(doc);
     for (const RtfRun& run : para.runs) {
         if (run.text.find("Text") != std::string::npos) return;
     }
@@ -334,18 +325,14 @@ void TestParser::StarGroupSkippedSilently() {
 void TestParser::NegativeArgNoSpace() {
     // \li-500 should be parsed as negative indent (-500 twips)
     RtfDocument doc = RtfParser{}.Parse(R"({\rtf1\ansi\deff0\li-500 Text\par})");
-    QCOMPARE(doc.elements.size(), 1u);
-    QVERIFY(std::holds_alternative<RtfParagraph>(doc.elements[0]));
-    const RtfParagraph& para = std::get<RtfParagraph>(doc.elements[0]);
+    const RtfParagraph& para = OnlyParagraph(doc);
     QCOMPARE(para.format.leftIndent, -500);
 }
 
 void TestParser::NegativeArgUnicode() {
     // \u-500 should normalize to 65036 (0xFE0C) via 65536-500
     RtfDocument doc = RtfParser{}.Parse(R"({\rtf1\ansi\deff0\uc0\u-500 Text\par})");
-    QCOMPARE(doc.elements.size(), 1u);
-    QVERIFY(std::holds_alternative<RtfParagraph>(doc.elements[0]));
-    const RtfParagraph& para = std::get<RtfParagraph>(doc.elements[0]);
+    const RtfParagraph& para = OnlyParagraph(doc);
     // \uc0 means no fallback bytes to skip, so "Text" is content
     bool found = false;
     for (const RtfRun& run : para.runs) {
@@ -359,9 +346,7 @@ void TestParser::TableWithLeadingEmptyCell() {
     // cell is "\intbl \cell". This pins the 2-cell [empty, B] result.
     std::string rtf = R"({\rtf1\ansi\deff0{\trowd \cellx2000 \cellx4000 \intbl \cell \intbl B\cell \row}})";
     RtfDocument doc = RtfParser{}.Parse(rtf);
-    QCOMPARE(doc.elements.size(), 1u);
-    QVERIFY(std::holds_alternative<RtfTableRowEntry>(doc.elements[0]));
-    const auto& row = std::get<RtfTableRowEntry>(doc.elements[0]);
+    const RtfTableRowEntry& row = OnlyTableRow(doc);
     QCOMPARE(row.cells.size(), 2u);
     QCOMPARE(row.cells[0].first.size(), 0u);
     QCOMPARE(row.cells[1].first.size(), 1u);
@@ -372,9 +357,7 @@ void TestParser::TableWithMiddleEmptyCell() {
     // Canonical middle empty cell: [A, empty, C]
     std::string rtf = R"({\rtf1\ansi\deff0{\trowd \cellx1000 \cellx2000 \cellx3000 \intbl A\cell \intbl \cell \intbl C\cell \row}})";
     RtfDocument doc = RtfParser{}.Parse(rtf);
-    QCOMPARE(doc.elements.size(), 1u);
-    QVERIFY(std::holds_alternative<RtfTableRowEntry>(doc.elements[0]));
-    const auto& row = std::get<RtfTableRowEntry>(doc.elements[0]);
+    const RtfTableRowEntry& row = OnlyTableRow(doc);
     QCOMPARE(row.cells.size(), 3u);
     QCOMPARE(row.cells[0].first.size(), 1u);
     QCOMPARE(row.cells[0].first[0].text, std::string("A"));
@@ -388,9 +371,7 @@ void TestParser::TableSingleIntblMultipleCells() {
     // first \cell belongs to the next cell, not to a paragraph.
     std::string rtf = R"({\rtf1\ansi\deff0{\trowd \cellx2000 \cellx4000 \intbl A\cell B\cell \row}})";
     RtfDocument doc = RtfParser{}.Parse(rtf);
-    QCOMPARE(doc.elements.size(), 1u);
-    QVERIFY(std::holds_alternative<RtfTableRowEntry>(doc.elements[0]));
-    const auto& row = std::get<RtfTableRowEntry>(doc.elements[0]);
+    const RtfTableRowEntry& row = OnlyTableRow(doc);
     QCOMPARE(row.cells.size(), 2u);
     QCOMPARE(row.cells[0].first.size(), 1u);
     QCOMPARE(row.cells[0].first[0].text, std::string("A"));
@@ -402,9 +383,7 @@ void TestParser::TableSingleIntblEmptyTrailingCell() {
     // A second \cell with no \intbl in between closes an empty trailing cell.
     std::string rtf = R"({\rtf1\ansi\deff0{\trowd \cellx2000 \cellx4000 \intbl A\cell \cell\row}})";
     RtfDocument doc = RtfParser{}.Parse(rtf);
-    QCOMPARE(doc.elements.size(), 1u);
-    QVERIFY(std::holds_alternative<RtfTableRowEntry>(doc.elements[0]));
-    const auto& row = std::get<RtfTableRowEntry>(doc.elements[0]);
+    const RtfTableRowEntry& row = OnlyTableRow(doc);
     QCOMPARE(row.cells.size(), 2u);
     QCOMPARE(row.cells[0].first.size(), 1u);
     QCOMPARE(row.cells[0].first[0].text, std::string("A"));
@@ -435,9 +414,7 @@ void TestParser::HyperlinkExternalUrl() {
     // Parse a field group with HYPERLINK instruction
     std::string rtf = R"({\rtf1\ansi\deff0{\field{\*\fldinst HYPERLINK "https://example.com"}{\*\fldrslt Click here}}\par})";
     RtfDocument doc = RtfParser{}.Parse(rtf);
-    QCOMPARE(doc.elements.size(), 1u);
-    QVERIFY(std::holds_alternative<RtfParagraph>(doc.elements[0]));
-    const RtfParagraph& para = std::get<RtfParagraph>(doc.elements[0]);
+    const RtfParagraph& para = OnlyParagraph(doc);
     QVERIFY(para.runs.size() >= 1);
     // Find the run with "Click here" text and verify it has anchor format
     bool found = false;
@@ -455,8 +432,7 @@ void TestParser::HyperlinkInternalBookmark() {
     // Parse a field group with internal bookmark link
     std::string rtf = R"({\rtf1\ansi\deff0{\field{\*\fldinst HYPERLINK "#MyBookmark"}{\*\fldrslt Go to section}}\par})";
     RtfDocument doc = RtfParser{}.Parse(rtf);
-    QCOMPARE(doc.elements.size(), 1u);
-    const RtfParagraph& para = std::get<RtfParagraph>(doc.elements[0]);
+    const RtfParagraph& para = OnlyParagraph(doc);
     bool found = false;
     for (const RtfRun& run : para.runs) {
         if (run.text.find("Go to section") != std::string::npos) {
@@ -472,8 +448,7 @@ void TestParser::HyperlinkWithBold() {
     // Hyperlink with bold formatting inside fldrslt
     std::string rtf = R"({\rtf1\ansi\deff0{\field{\*\fldinst HYPERLINK "https://example.com"}{\*\fldrslt{\b Bold link}}}}\par})";
     RtfDocument doc = RtfParser{}.Parse(rtf);
-    QCOMPARE(doc.elements.size(), 1u);
-    const RtfParagraph& para = std::get<RtfParagraph>(doc.elements[0]);
+    const RtfParagraph& para = OnlyParagraph(doc);
     bool found = false;
     for (const RtfRun& run : para.runs) {
         if (run.text.find("Bold link") != std::string::npos) {
@@ -488,9 +463,7 @@ void TestParser::HyperlinkWithBold() {
 
 void TestParser::NegativeFirstLineIndent() {
     RtfDocument doc = RtfParser{}.Parse(R"({\rtf1\ansi\deff0\fi-200 Text\par})");
-    QCOMPARE(doc.elements.size(), 1u);
-    QVERIFY(std::holds_alternative<RtfParagraph>(doc.elements[0]));
-    const RtfParagraph& para = std::get<RtfParagraph>(doc.elements[0]);
+    const RtfParagraph& para = OnlyParagraph(doc);
     QCOMPARE(para.format.firstLineIndent, -200);
 }
 
@@ -512,9 +485,7 @@ void TestParser::HexEscapeControlCharPresent() {
     // \'1c is the hex escape for 0x1C — must produce text with that character
     std::string rtf = R"({\rtf1\ansi\deff0 \'1c\par})";
     RtfDocument doc = RtfParser{}.Parse(rtf);
-    QCOMPARE(doc.elements.size(), 1u);
-    QVERIFY(std::holds_alternative<RtfParagraph>(doc.elements[0]));
-    const RtfParagraph& para = std::get<RtfParagraph>(doc.elements[0]);
+    const RtfParagraph& para = OnlyParagraph(doc);
     QVERIFY(!para.runs.empty());
     std::string text;
     for (const RtfRun& run : para.runs) text += run.text;
@@ -528,8 +499,7 @@ void TestParser::ListnameQuotedStringSkipped() {
     std::string rtf = R"({\rtf1\ansi\deff0{\listtable{\list\listid1\listname"Q\list R"}\listlevel{\levelnfc23}}}\listid1\listlevel0 Item\par})";
     RtfDocument doc = RtfParser{}.Parse(rtf);
     QVERIFY(doc.unknownTags.empty());
-    QCOMPARE(doc.elements.size(), 1u);
-    const RtfParagraph& para = std::get<RtfParagraph>(doc.elements[0]);
+    const RtfParagraph& para = OnlyParagraph(doc);
     QCOMPARE(para.listId, 1);
     QCOMPARE(para.listStyle, RtfListStyle::Disc);
 }
@@ -563,7 +533,7 @@ void TestParser::ParagraphDirectionParseAndReset() {
 void TestParser::CharDirectionParse() {
     RtfDocument doc = RtfParser{}.Parse(
         R"({\rtf1\ansi\deff0 A\rtlch B\ltrch C\par})");
-    const RtfParagraph& para = std::get<RtfParagraph>(doc.elements[0]);
+    const RtfParagraph& para = OnlyParagraph(doc);
     QCOMPARE(para.runs.size(), 3u);
     QCOMPARE(para.runs[0].format.layoutDirection, Qt::LeftToRight);
     QCOMPARE(para.runs[1].format.layoutDirection, Qt::RightToLeft);
@@ -573,7 +543,7 @@ void TestParser::CharDirectionParse() {
 void TestParser::NoSuperSubClearsSuperAndSub() {
     RtfDocument doc = RtfParser{}.Parse(
         R"({\rtf1\ansi\deff0\super *\nosupersub .\sub H\nosupersub I\par})");
-    const RtfParagraph& para = std::get<RtfParagraph>(doc.elements[0]);
+    const RtfParagraph& para = OnlyParagraph(doc);
     QCOMPARE(para.runs.size(), 4u);
     QVERIFY(para.runs[0].format.superscript);
     QVERIFY(!para.runs[0].format.subscript);
@@ -588,7 +558,7 @@ void TestParser::NoSuperSubClearsSuperAndSub() {
 void TestParser::WordUnderlineParse() {
     RtfDocument doc = RtfParser{}.Parse(
         R"({\rtf1\ansi\deff0\ulw Word\ulnone plain\par})");
-    const RtfParagraph& para = std::get<RtfParagraph>(doc.elements[0]);
+    const RtfParagraph& para = OnlyParagraph(doc);
     QCOMPARE(para.runs.size(), 2u);
     QVERIFY(para.runs[0].format.underline);
     QCOMPARE(para.runs[0].format.underlineStyle, RtfUnderlineStyle::Word);
@@ -599,7 +569,7 @@ void TestParser::WordUnderlineParse() {
 void TestParser::ParaBorderBottomDoubleParse() {
     RtfDocument doc = RtfParser{}.Parse(
         R"({\rtf1\ansi\deff0\brdrb\brdrdb\brdrw20\brdrcf3 Text\par})");
-    const RtfParagraph& para = std::get<RtfParagraph>(doc.elements[0]);
+    const RtfParagraph& para = OnlyParagraph(doc);
     QCOMPARE(para.format.borders[Side_Bottom].style, BorderStyle::Double);
     QCOMPARE(para.format.borders[Side_Bottom].width, 20);
     QCOMPARE(para.format.borders[Side_Bottom].colorIndex, 3);
@@ -612,7 +582,7 @@ void TestParser::ParaBorderBottomDoubleParse() {
 void TestParser::ParaBorderMultipleSidesParse() {
     RtfDocument doc = RtfParser{}.Parse(
         R"({\rtf1\ansi\deff0\brdrt\brdrs\brdrw10\brdrcf1 \brdrr\brdrs\brdrw10\brsp20 \brdrl\brdrdash\brdrw12\brdrcf2 Text\par})");
-    const RtfParagraph& para = std::get<RtfParagraph>(doc.elements[0]);
+    const RtfParagraph& para = OnlyParagraph(doc);
     QCOMPARE(para.format.borders[Side_Top].style, BorderStyle::Solid);
     QCOMPARE(para.format.borders[Side_Top].width, 10);
     QCOMPARE(para.format.borders[Side_Top].colorIndex, 1);
@@ -637,7 +607,7 @@ void TestParser::ParaBorderResetByPard() {
 void TestParser::ParaBorderBoxParse() {
     RtfDocument doc = RtfParser{}.Parse(
         R"({\rtf1\ansi\deff0\box\brdrs\brdrw10\brdrcf1 Text\par})");
-    const RtfParagraph& para = std::get<RtfParagraph>(doc.elements[0]);
+    const RtfParagraph& para = OnlyParagraph(doc);
     for (TableSide side : kTableSides) {
         QCOMPARE(para.format.borders[static_cast<size_t>(side)].style, BorderStyle::Solid);
         QCOMPARE(para.format.borders[static_cast<size_t>(side)].width, 10);
@@ -648,7 +618,7 @@ void TestParser::ParaBorderBoxParse() {
 void TestParser::ParaBorderExoticStyleParse() {
     RtfDocument doc = RtfParser{}.Parse(
         R"({\rtf1\ansi\deff0\brdrt\brdrdashd\brdrw12\brdrcf2 \brdrb\brdrwavy\brdrw10 Text\par})");
-    const RtfParagraph& para = std::get<RtfParagraph>(doc.elements[0]);
+    const RtfParagraph& para = OnlyParagraph(doc);
     QCOMPARE(para.format.borders[Side_Top].style, BorderStyle::DashDot);
     QCOMPARE(para.format.borders[Side_Top].width, 12);
     QCOMPARE(para.format.borders[Side_Top].colorIndex, 2);
@@ -669,7 +639,7 @@ void TestParser::ParaBorderBetweenParse() {
 void TestParser::ParaShadingSolidParse() {
     RtfDocument doc = RtfParser{}.Parse(
         R"({\rtf1\ansi\deff0\cfpat4\cbpat4\shading10000 Text\par})");
-    const RtfParagraph& para = std::get<RtfParagraph>(doc.elements[0]);
+    const RtfParagraph& para = OnlyParagraph(doc);
     QCOMPARE(para.format.shading, 10000);
     QCOMPARE(para.format.fillColorIndex, 4);
     QCOMPARE(para.format.backColorIndex, 4);
@@ -679,7 +649,7 @@ void TestParser::ParaShadingSolidParse() {
 void TestParser::ParaShadingPartialParse() {
     RtfDocument doc = RtfParser{}.Parse(
         R"({\rtf1\ansi\deff0\shading5000\cfpat2\cbpat3 Text\par})");
-    const RtfParagraph& para = std::get<RtfParagraph>(doc.elements[0]);
+    const RtfParagraph& para = OnlyParagraph(doc);
     QCOMPARE(para.format.shading, 5000);
     QCOMPARE(para.format.fillColorIndex, 2);
     QCOMPARE(para.format.backColorIndex, 3);
@@ -688,7 +658,7 @@ void TestParser::ParaShadingPartialParse() {
 void TestParser::ParaShadingCbpatOnlyParse() {
     RtfDocument doc = RtfParser{}.Parse(
         R"({\rtf1\ansi\deff0\cbpat2 Text\par})");
-    const RtfParagraph& para = std::get<RtfParagraph>(doc.elements[0]);
+    const RtfParagraph& para = OnlyParagraph(doc);
     QCOMPARE(para.format.shading, -1);
     QCOMPARE(para.format.fillColorIndex, -1);
     QCOMPARE(para.format.backColorIndex, 2);
@@ -697,7 +667,7 @@ void TestParser::ParaShadingCbpatOnlyParse() {
 void TestParser::ParaShadingPatternParse() {
     RtfDocument doc = RtfParser{}.Parse(
         R"({\rtf1\ansi\deff0\bgdkhoriz\cfpat1\cbpat2 Text\par})");
-    const RtfParagraph& para = std::get<RtfParagraph>(doc.elements[0]);
+    const RtfParagraph& para = OnlyParagraph(doc);
     QCOMPARE(para.format.shadingPattern, ParaShadingPattern::DarkHorizontal);
     QCOMPARE(para.format.fillColorIndex, 1);
     QCOMPARE(para.format.backColorIndex, 2);
@@ -706,7 +676,7 @@ void TestParser::ParaShadingPatternParse() {
 void TestParser::TabLeaderDotsParse() {
     RtfDocument doc = RtfParser{}.Parse(
         R"({\rtf1\ansi\deff0\tqr\tldot\tx10376 Entry\tab 42\par})");
-    const RtfParagraph& para = std::get<RtfParagraph>(doc.elements[0]);
+    const RtfParagraph& para = OnlyParagraph(doc);
     QCOMPARE(para.format.tabStops.size(), size_t{1});
     QCOMPARE(para.format.tabStops[0].position, 10376);
     QCOMPARE(para.format.tabStops[0].alignment, Qt::AlignRight);
@@ -716,7 +686,7 @@ void TestParser::TabLeaderDotsParse() {
 void TestParser::TabLeaderOtherParse() {
     RtfDocument doc = RtfParser{}.Parse(
         R"({\rtf1\ansi\deff0\tlhyph\tx720\tlul\tx1440\tleq\tx2160 Text\par})");
-    const RtfParagraph& para = std::get<RtfParagraph>(doc.elements[0]);
+    const RtfParagraph& para = OnlyParagraph(doc);
     QCOMPARE(para.format.tabStops.size(), size_t{3});
     QCOMPARE(para.format.tabStops[0].leader, TabLeader::Hyphens);
     QCOMPARE(para.format.tabStops[1].leader, TabLeader::Underline);
@@ -784,6 +754,20 @@ void TestParser::RaggedTableParses() {
         R"({\rtf1\ansi\deff0{\trowd \cellx2000 \cellx4000 \intbl A\cell \intbl B\cell \row}{\trowd \cellx2000 \cellx4000 \intbl C\cell \row}})");
     QCOMPARE(doc.elements.size(), std::size_t{2});
 }
+void TestParser::OnlyParagraphThrowsOnMismatch() {
+    // Empty document: no element at all
+    QVERIFY(Throws<std::runtime_error>(
+        [] { OnlyParagraph(RtfDocument{}); }));
+    // A table row is not a paragraph
+    RtfDocument rowDoc = RtfParser{}.Parse(
+        R"({\rtf1\ansi\deff0{\trowd \cellx2000 \intbl A\cell \row}})");
+    QVERIFY(Throws<std::runtime_error>([&] { OnlyParagraph(rowDoc); }));
+    QVERIFY(Throws<std::runtime_error>([&] { OnlyTableRow(rowDoc); }) == false);
+    // Two paragraphs: not exactly one
+    RtfDocument twoDoc = RtfParser{}.Parse(R"({\rtf1\ansi\deff0 A\par B\par})");
+    QVERIFY(Throws<std::runtime_error>([&] { OnlyParagraph(twoDoc); }));
+}
+
 int main(int argc, char **argv) {
     QApplication app(argc, argv);
     TestParser test;
