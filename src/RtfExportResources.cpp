@@ -35,16 +35,16 @@ void CollectDocumentResources(const QTextDocument& document, const QFont& defaul
                               DocumentResources& res) {
     int idx = 0;
     string defFamily = defaultFont.family().toStdString();
-    res.fontMap[defFamily] = idx;
+    res.fontMap[FontKey{defFamily, 0}] = idx;
     res.defaultFontIdx = idx;
 
     struct ResourceCollector {
         DocumentResources& res;
         int& idx;
 
-        void AddFont(const QString& family) {
+        void AddFont(const QString& family, int fcharset) {
             if (family.isEmpty()) return;
-            const string key = family.toStdString();
+            const FontKey key{family.toStdString(), fcharset};
             if (res.fontMap.find(key) == res.fontMap.end())
                 res.fontMap[key] = ++idx;
         }
@@ -52,7 +52,8 @@ void CollectDocumentResources(const QTextDocument& document, const QFont& defaul
         // Collects the font family and colors a character format contributes.
         void CollectFormatResources(const QTextCharFormat& cf) {
             const QStringList fFams = cf.fontFamilies().toStringList();
-            if (!fFams.isEmpty()) AddFont(fFams.first());
+            if (!fFams.isEmpty())
+                AddFont(fFams.first(), cf.property(UserPropFontCharset).toInt());
             const QColor fg = cf.foreground().color();
             if (!(fg.red() == 0 && fg.green() == 0 && fg.blue() == 0))
                 CollectColor(fg, res.colorList);
@@ -84,7 +85,8 @@ void CollectDocumentResources(const QTextDocument& document, const QFont& defaul
 
         // Collect fonts/colors from pntext content (not in document fragments):
         // the marker's own font, plus the opening format's font and colors.
-        collector.AddFont(block.blockFormat().property(UserPropBlockPntextFontFamily).toString());
+        collector.AddFont(block.blockFormat().property(UserPropBlockPntextFontFamily).toString(),
+                          block.blockFormat().property(UserPropBlockPntextFontCharset).toInt());
         QVariant pntextCfVar = block.blockFormat().property(UserPropBlockPntextCharFormat);
         if (pntextCfVar.isValid() && pntextCfVar.canConvert<QTextCharFormat>())
             collector.CollectFormatResources(pntextCfVar.value<QTextCharFormat>());

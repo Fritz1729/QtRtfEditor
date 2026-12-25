@@ -80,12 +80,12 @@ string ExportRtf(const QTextDocument& document) {
         {"times new roman", "\\froman"},
         {"courier new", "\\fmodern"},
     };
-    vector<string> fontByIndex(res.fontMap.size());
-    for (const auto& [family, fontIdx] : res.fontMap) {
-        fontByIndex[static_cast<size_t>(fontIdx)] = family;
+    vector<FontKey> fontByIndex(res.fontMap.size());
+    for (const auto& [key, fontIdx] : res.fontMap) {
+        fontByIndex[static_cast<size_t>(fontIdx)] = key;
     }
     for (size_t i = 0; i < fontByIndex.size(); ++i) {
-        const string& family = fontByIndex[i];
+        const string& family = fontByIndex[i].family;
         fonttblOut << "{\\f" << i;
         string lower = family;
         transform(lower.begin(), lower.end(), lower.begin(),
@@ -96,15 +96,15 @@ string ExportRtf(const QTextDocument& document) {
         } else {
             fonttblOut << "\\fnil";
         }
-        fonttblOut << "\\fcharset" << (lower == "symbol" ? 2 : 0) << " " << family << ";}";
+        fonttblOut << "\\fcharset" << fontByIndex[i].fcharset << " " << family << ";}";
     }
     fonttblOut << "}";
 
     // Emit fonttbl only if it contains fonts other than Qt's default
     string defaultFamily = QFont().family().toStdString();
     bool hasNonDefaultFont = false;
-    for (const auto& [family, _] : res.fontMap) {
-        if (family != defaultFamily) {
+    for (const auto& [key, _] : res.fontMap) {
+        if (key.family != defaultFamily) {
             hasNonDefaultFont = true;
             break;
         }

@@ -62,6 +62,9 @@ QTextCharFormat BuildCharFormat(const RtfRunFormat& fmt, const RtfDocument& doc,
         const RtfFontEntry& fontEntry =
             doc.fonts[static_cast<std::size_t>(fmt.fontIndex)];
         QString fam = QString::fromStdString(fontEntry.family);
+        if (fontEntry.fcharset != 0) {
+            charFmt.setProperty(UserPropFontCharset, fontEntry.fcharset);
+        }
         if (!fam.isEmpty()) {
             QStringList families = {fam};
             // Symbol font is a Windows-only legacy font; on non-Windows OS it's
@@ -240,6 +243,7 @@ void BuildParagraph(QTextCursor& cursor, const RtfParagraph& para,
                 run.format.fontIndex < static_cast<int>(doc.fonts.size())) {
                 const RtfFontEntry& fe = doc.fonts[static_cast<std::size_t>(run.format.fontIndex)];
                 curFmt.setProperty(UserPropBlockPntextFontFamily, QString::fromStdString(fe.family));
+                curFmt.setProperty(UserPropBlockPntextFontCharset, fe.fcharset);
             }
             break;
         }

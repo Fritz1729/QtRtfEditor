@@ -85,8 +85,9 @@ void BlockExportContext::ExportBlock(const QTextBlock& block, bool isTableCell, 
         QString pntextFam = blockFmt.property(UserPropBlockPntextFontFamily).toString();
         string pntextRtf = pntext.toLatin1().toStdString();
         if (!pntextFam.isEmpty() && !fontMap.empty()) {
-            string famStr = pntextFam.toStdString();
-            auto it = fontMap.find(famStr);
+            const FontKey famKey{pntextFam.toStdString(),
+                blockFmt.property(UserPropBlockPntextFontCharset).toInt()};
+            auto it = fontMap.find(famKey);
             if (it != fontMap.end()) {
                 string newRef = "\\f" + to_string(it->second);
                 size_t pos = 0;
@@ -191,7 +192,9 @@ RtfRunFormat BlockExportContext::CharFormatToRtfRunFormat(const QTextCharFormat&
     QStringList fFams = charFmt.fontFamilies().toStringList();
     fam = fFams.isEmpty() ? QString() : fFams.first();
     if (fam.isEmpty()) fam = defaultFont.family();
-    auto fIt = fontMap.find(fam.toStdString());
+    const FontKey famKey{fam.toStdString(),
+        charFmt.property(UserPropFontCharset).toInt()};
+    auto fIt = fontMap.find(famKey);
     cur.fontIndex = (fIt != fontMap.end()) ? fIt->second : defaultFontIdx;
 
     cur.colorIndex = LookupColorIndex(charFmt.foreground().color(), colorList);

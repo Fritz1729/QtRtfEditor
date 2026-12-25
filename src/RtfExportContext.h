@@ -87,10 +87,19 @@ void EmitBorderSpec(std::ostringstream& out, double width, QTextFrameFormat::Bor
 void EmitBorderSide(std::ostringstream& out, const char* sideTag, double width,
                     QTextFrameFormat::BorderStyle style, int colorIdx);
 
+// Identity of a \fonttbl entry: the same family can appear with different
+// charsets and must roundtrip as distinct entries.
+struct FontKey {
+    std::string family;
+    int fcharset = 0;
+    auto operator<=>(const FontKey&) const = default;
+};
+
 // Resources collected from a pre-scan of the document, shared by the
 // header (fonttbl/colortbl/listtable) and content emission.
 struct DocumentResources {
-    std::map<std::string, int> fontMap;
+    // Keyed by FontKey: assigns each distinct (family, fcharset) a \f index.
+    std::map<FontKey, int> fontMap;
     std::vector<QColor> colorList;
     std::vector<QColor> bgColorList;
     // Collected lists in document order; a list's \listid is its index + 1.
@@ -112,7 +121,7 @@ struct BlockExportContext {
     std::ostringstream& out;
     const QTextDocument& document;
     const QFont& defaultFont;
-    const std::map<std::string, int>& fontMap;
+    const std::map<FontKey, int>& fontMap;
     const std::vector<QColor>& colorList;
     const std::vector<QColor>& bgColorList;
     // Collected lists in document order; a list's \listid is its index + 1.

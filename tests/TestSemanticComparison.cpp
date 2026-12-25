@@ -1,5 +1,6 @@
 #include <QApplication>
 #include <QBuffer>
+#include <QFont>
 #include <QImage>
 #include <QTextBlock>
 #include <QTextBlockFormat>
@@ -78,6 +79,7 @@ private slots:
     // False positive guards — must NOT flag as different
     void SemanticColor();
     void SemanticFont();
+    void SemanticFontCharset();
 
     // False negative guards — must flag as different
     void DifferentAlignment();
@@ -86,6 +88,7 @@ private slots:
     void DifferentSuperscript();
     void DifferentSubscript();
     void DifferentFontSize();
+    void DifferentFontCharset();
     void DifferentItalic();
     void DifferentUnderline();
     void DifferentTab();
@@ -357,6 +360,29 @@ void TestSemanticComparison::SemanticFont() {
          {\f1\fswiss\fcharset0 Arial;}}
 \f1 Arial\par})";
     AssertRtfIdentical(rtfA, rtfB);
+}
+
+void TestSemanticComparison::SemanticFontCharset() {
+    // Different fonttbl indices → same resolved family and charset
+    std::string rtfA = R"({\rtf1\ansi\deff0
+{\fonttbl{\f0\fswiss\fcharset2 Arial;}}
+\f0 Arial\par})";
+    std::string rtfB = R"({\rtf1\ansi\deff0
+{\fonttbl{\f0\froman\fcharset0 Times;}
+         {\f1\fswiss\fcharset2 Arial;}}
+\f1 Arial\par})";
+    AssertRtfIdentical(rtfA, rtfB);
+}
+
+void TestSemanticComparison::DifferentFontCharset() {
+    // Same family, different \fcharset
+    std::string rtfA = R"({\rtf1\ansi\deff0
+{\fonttbl{\f0\fswiss\fcharset0 Arial;}}
+\f0 Arial\par})";
+    std::string rtfB = R"({\rtf1\ansi\deff0
+{\fonttbl{\f0\fswiss\fcharset2 Arial;}}
+\f0 Arial\par})";
+    AssertRtfDifferent(rtfA, rtfB);
 }
 
 void TestSemanticComparison::DifferentAlignment() {
@@ -2071,8 +2097,17 @@ void TestSemanticComparison::ExportImageGoalInTwips() {
     QVERIFY(saved.find("\\pichgoal120") != std::string::npos);
 }
 
+// Compute default font family before any test runs: the semantic comparator
+// falls back to it for runs without a \fonttbl entry.
+static void InitDefaultFontFamily() {
+    extern std::string gDefaultFontFamily;
+    gDefaultFontFamily = QFont().family().toStdString();
+}
+
 static int RunTest(int argc, char **argv) {
     QApplication app(argc, argv);
+
+    InitDefaultFontFamily();
 
     TestSemanticComparison test;
     return QTest::qExec(&test, argc, argv);

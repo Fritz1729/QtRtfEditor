@@ -152,21 +152,31 @@ static bool CompareFormatSemantic(const RtfRunFormat& fmtA, const RtfRunFormat& 
     if (ReportMemberDiff(loc, "italic", fmtA, fmtB, &RtfRunFormat::italic, reason)) return false;
     if (ReportMemberDiff(loc, "underline", fmtA, fmtB, &RtfRunFormat::underline, reason)) return false;
 
-    // Font — resolve by family; missing \fonttbl ≡ Qt default font
+    // Font — resolve by family and charset; missing \fonttbl ≡ Qt default font
     // gDefaultFontFamily is set on the main thread before the worker is spawned.
     const std::string& defaultFamily = gDefaultFontFamily;
     std::string familyA, familyB;
+    int charsetA = 0, charsetB = 0;
     bool hasFontA = fmtA.fontIndex >= 0 && fmtA.fontIndex < static_cast<int>(docA.fonts.size());
     bool hasFontB = fmtB.fontIndex >= 0 && fmtB.fontIndex < static_cast<int>(docB.fonts.size());
-    if (hasFontA) familyA =
-        docA.fonts[static_cast<std::size_t>(fmtA.fontIndex)].family;
-    if (hasFontB) familyB =
-        docB.fonts[static_cast<std::size_t>(fmtB.fontIndex)].family;
+    if (hasFontA) {
+        familyA = docA.fonts[static_cast<std::size_t>(fmtA.fontIndex)].family;
+        charsetA = docA.fonts[static_cast<std::size_t>(fmtA.fontIndex)].fcharset;
+    }
+    if (hasFontB) {
+        familyB = docB.fonts[static_cast<std::size_t>(fmtB.fontIndex)].family;
+        charsetB = docB.fonts[static_cast<std::size_t>(fmtB.fontIndex)].fcharset;
+    }
     if (familyA.empty()) familyA = defaultFamily;
     if (familyB.empty()) familyB = defaultFamily;
     if ((hasFontA || hasFontB) && familyA != familyB) {
         reason = loc + " fontIndex: " + std::to_string(fmtA.fontIndex) +
             " (" + familyA + ") vs " + std::to_string(fmtB.fontIndex) + " (" + familyB + ")";
+        return false;
+    }
+    if ((hasFontA || hasFontB) && charsetA != charsetB) {
+        reason = loc + " fcharset: " + std::to_string(charsetA) +
+            " vs " + std::to_string(charsetB);
         return false;
     }
 
