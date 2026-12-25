@@ -19,6 +19,7 @@ struct RtfControl {
         SetCharProp,
         SetParaProp,
         SetParaFlag,
+        SetParaShadingPattern,
         SetParaDirection,
         SetCharDirection,
         ClearSuperSub,
@@ -45,6 +46,7 @@ struct RtfControl {
     enum class ParaProp : uint8_t {
         LeftIndent, FirstLineIndent, RightIndent, SpaceBefore, SpaceAfter,
         LineHeight, SlMult, TabStop, ListLevel,
+        Shading, FillColorIndex, BackColorIndex,
         COUNT,
     };
     enum class ParaFlag : uint8_t {

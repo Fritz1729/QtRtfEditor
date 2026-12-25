@@ -38,6 +38,7 @@ constexpr int UserPropCellShading = 1015;
 constexpr int UserPropBlockPntextCharFormat = 1019;
 constexpr int UserPropParaBorders = 1020;
 constexpr int UserPropParaBorderBetween = 1021;
+constexpr int UserPropParaShading = 1022;
 constexpr const char* UserPropMetaDefaultLangId = "rtf_meta_defaultLangId";
 constexpr const char* UserPropMetaViewKind = "rtf_meta_viewKind";
 constexpr const char* UserPropMetaUcByteCount = "rtf_meta_ucByteCount";
@@ -210,6 +211,29 @@ inline QString EncodeParaBorders(const std::array<ParaBorder, 4>& borders) {
                       .arg(border.spacing);
     }
     return groups.join(';');
+}
+
+// Paragraph shading is stored on the block format as one compact string
+// "shading,fillColorIndex,backColorIndex,pattern" (-1 = not given). Only set
+// when at least one shading control word was present. The color indices are
+// kept raw: they are re-emitted verbatim, so this only roundtrips correctly
+// as long as the color table is not re-indexed (the same trade-off as
+// paragraph border colors).
+inline QString EncodeParaShading(int shading, int fillColorIndex, int backColorIndex,
+                                 ParaShadingPattern pattern) {
+    return QString("%1,%2,%3,%4")
+        .arg(shading).arg(fillColorIndex).arg(backColorIndex)
+        .arg(static_cast<int>(pattern));
+}
+
+inline void DecodeParaShading(const QString& encoded, int& shading, int& fillColorIndex,
+                              int& backColorIndex, ParaShadingPattern& pattern) {
+    const QStringList parts = encoded.split(',');
+    if (parts.size() != 4) return;
+    shading = parts[0].toInt();
+    fillColorIndex = parts[1].toInt();
+    backColorIndex = parts[2].toInt();
+    pattern = static_cast<ParaShadingPattern>(parts[3].toInt());
 }
 
 inline std::array<ParaBorder, 4> DecodeParaBorders(const QString& encoded) {

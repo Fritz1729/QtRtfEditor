@@ -418,6 +418,11 @@ void RtfParser::Dispatch(const RtfControl& ctrl, int arg) {
         }
         break;
     }
+    case RtfControl::Action::SetParaShadingPattern: {
+        _scopes.para.shadingPattern =
+            static_cast<ParaShadingPattern>(ctrl.value.raw);
+        break;
+    }
     case RtfControl::Action::SetParaDirection: {
         _scopes.para.layoutDirection = static_cast<Qt::LayoutDirection>(ctrl.value.raw);
         break;

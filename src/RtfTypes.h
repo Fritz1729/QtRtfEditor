@@ -305,6 +305,43 @@ struct TabStop {
     bool operator==(const TabStop& other) const = default;
 };
 
+// Background pattern of a paragraph shading (<pat> in the RTF spec).
+enum class ParaShadingPattern : uint8_t {
+    None = 0,
+    Horizontal,
+    Vertical,
+    ForwardDiag,
+    BackwardDiag,
+    Cross,
+    DiagCross,
+    DarkHorizontal,
+    DarkVertical,
+    DarkForwardDiag,
+    DarkBackwardDiag,
+    DarkCross,
+    DarkDiagCross,
+};
+
+// RTF <pat> control word for a paragraph shading pattern.
+inline const char* ShadingPatternTag(ParaShadingPattern pattern) {
+    switch (pattern) {
+        case ParaShadingPattern::Horizontal: return "\\bghoriz";
+        case ParaShadingPattern::Vertical: return "\\bgvert";
+        case ParaShadingPattern::ForwardDiag: return "\\bgfdiag";
+        case ParaShadingPattern::BackwardDiag: return "\\bgbdiag";
+        case ParaShadingPattern::Cross: return "\\bgcross";
+        case ParaShadingPattern::DiagCross: return "\\bgdcross";
+        case ParaShadingPattern::DarkHorizontal: return "\\bgdkhoriz";
+        case ParaShadingPattern::DarkVertical: return "\\bgdkvert";
+        case ParaShadingPattern::DarkForwardDiag: return "\\bgdkfdiag";
+        case ParaShadingPattern::DarkBackwardDiag: return "\\bgdkbdiag";
+        case ParaShadingPattern::DarkCross: return "\\bgdkcross";
+        case ParaShadingPattern::DarkDiagCross: return "\\bgdkdcross";
+        case ParaShadingPattern::None:
+        default: return "";
+    }
+}
+
 struct ParagraphFormat {
     Qt::Alignment alignment = Qt::AlignLeft;
     int leftIndent = 0;
@@ -327,6 +364,16 @@ struct ParagraphFormat {
     // being merged into the group of consecutive identically bordered
     // paragraphs.
     bool borderBetween = false;
+    // Paragraph shading: \shadingN in hundredths of a percent (the share of
+    // the fill color), \cfpatN the fill-color index, \cbpatN the pattern
+    // background-color index. -1 means the control word was not given, so
+    // an explicit 0 stays distinguishable from unset. Qt has no paragraph
+    // background API, so these are carried in a block property
+    // (UserPropParaShading) between import and export.
+    int shading = -1;
+    int fillColorIndex = -1;
+    int backColorIndex = -1;
+    ParaShadingPattern shadingPattern = ParaShadingPattern::None;
     std::vector<TabStop> tabStops;
 
     bool operator==(const ParagraphFormat& other) const = default;
@@ -413,7 +460,7 @@ struct ParagraphFormatField {
     bool nonNegativeOnly = false;
 };
 
-inline constexpr std::array<ParagraphFormatField, 9> kParagraphFormatFields = {{
+inline constexpr std::array<ParagraphFormatField, 12> kParagraphFormatFields = {{
     {&ParagraphFormat::leftIndent,      ParaFieldKind::Member,   false},
     {&ParagraphFormat::firstLineIndent, ParaFieldKind::Member,   false},
     {&ParagraphFormat::rightIndent,     ParaFieldKind::Member,   false},
@@ -423,6 +470,9 @@ inline constexpr std::array<ParagraphFormatField, 9> kParagraphFormatFields = {{
     {&ParagraphFormat::slMult,          ParaFieldKind::Member,   true},
     {nullptr,                           ParaFieldKind::TabStop,  true},
     {nullptr,                           ParaFieldKind::ListLevel, true},
+    {&ParagraphFormat::shading,         ParaFieldKind::Member,   true},
+    {&ParagraphFormat::fillColorIndex,  ParaFieldKind::Member,   true},
+    {&ParagraphFormat::backColorIndex,  ParaFieldKind::Member,   true},
 }};
 
 struct RtfRun {

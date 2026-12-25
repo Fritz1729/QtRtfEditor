@@ -70,6 +70,9 @@ constexpr RtfControl rtfControlTableEntries[] = {
     DATA("sa",       Action::SetParaProp,      ParaProp::SpaceAfter),
     DATA("sl",       Action::SetParaProp,      ParaProp::LineHeight),
     DATA("slmult",   Action::SetParaProp,      ParaProp::SlMult),
+    DATA("shading",  Action::SetParaProp,      ParaProp::Shading),
+    DATA("cfpat",    Action::SetParaProp,      ParaProp::FillColorIndex),
+    DATA("cbpat",    Action::SetParaProp,      ParaProp::BackColorIndex),
     DATA("keep",     Action::SetParaFlag,      ParaFlag::Keep),
     DATA("keep0",    Action::SetParaFlag,      ParaFlag::Keep),
     DATA("keepn",    Action::SetParaFlag,      ParaFlag::KeepNext),
@@ -86,6 +89,20 @@ constexpr RtfControl rtfControlTableEntries[] = {
     DATA("qj",       Action::SetAlignment,     Qt::AlignJustify),
     DATA("qc",       Action::SetAlignment,     Qt::AlignHCenter),
     DATA("qr",       Action::SetAlignment,     Qt::AlignRight),
+
+    // Paragraph shading patterns (ParaShadingPattern values stored directly in raw)
+    DATA("bghoriz",   Action::SetParaShadingPattern, ParaShadingPattern::Horizontal),
+    DATA("bgvert",    Action::SetParaShadingPattern, ParaShadingPattern::Vertical),
+    DATA("bgfdiag",   Action::SetParaShadingPattern, ParaShadingPattern::ForwardDiag),
+    DATA("bgbdiag",   Action::SetParaShadingPattern, ParaShadingPattern::BackwardDiag),
+    DATA("bgcross",   Action::SetParaShadingPattern, ParaShadingPattern::Cross),
+    DATA("bgdcross",  Action::SetParaShadingPattern, ParaShadingPattern::DiagCross),
+    DATA("bgdkhoriz", Action::SetParaShadingPattern, ParaShadingPattern::DarkHorizontal),
+    DATA("bgdkvert",  Action::SetParaShadingPattern, ParaShadingPattern::DarkVertical),
+    DATA("bgdkfdiag", Action::SetParaShadingPattern, ParaShadingPattern::DarkForwardDiag),
+    DATA("bgdkbdiag", Action::SetParaShadingPattern, ParaShadingPattern::DarkBackwardDiag),
+    DATA("bgdkcross", Action::SetParaShadingPattern, ParaShadingPattern::DarkCross),
+    DATA("bgdkdcross", Action::SetParaShadingPattern, ParaShadingPattern::DarkDiagCross),
 
     // Layout direction (Qt::LayoutDirection values stored directly in raw)
     DATA("rtlpar",   Action::SetParaDirection, Qt::RightToLeft),

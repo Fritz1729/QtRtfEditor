@@ -155,6 +155,18 @@ void EmitParaFormatting(ostringstream& out, const QTextBlockFormat& blockFmt) {
             out << ' ';
         }
     }
+    if (blockFmt.hasProperty(UserPropParaShading)) {
+        int shading = -1;
+        int fillColorIndex = -1;
+        int backColorIndex = -1;
+        ParaShadingPattern pattern = ParaShadingPattern::None;
+        DecodeParaShading(blockFmt.property(UserPropParaShading).toString(),
+                          shading, fillColorIndex, backColorIndex, pattern);
+        if (pattern != ParaShadingPattern::None) out << ShadingPatternTag(pattern) << ' ';
+        if (shading != -1) out << "\\shading" << shading << ' ';
+        if (fillColorIndex != -1) out << "\\cfpat" << fillColorIndex << ' ';
+        if (backColorIndex != -1) out << "\\cbpat" << backColorIndex << ' ';
+    }
     EmitTwipsTag(out, blockFmt.leftMargin(), "li");
     EmitTwipsTag(out, blockFmt.textIndent(), "fi");
     EmitTwipsTag(out, blockFmt.rightMargin(), "ri");
@@ -212,6 +224,8 @@ bool NeedsParaReset(const QTextBlockFormat& last, const QTextBlockFormat& blockF
             last.property(UserPropParaBorders).toString() ||
         blockFmt.property(UserPropParaBorderBetween).toBool() !=
             last.property(UserPropParaBorderBetween).toBool() ||
+        blockFmt.property(UserPropParaShading).toString() !=
+            last.property(UserPropParaShading).toString() ||
         blockFmt.property(UserPropSlTwips).toInt() !=
             last.property(UserPropSlTwips).toInt() ||
         blockFmt.hasProperty(UserPropSlMult) != last.hasProperty(UserPropSlMult) ||
@@ -231,6 +245,7 @@ void EmitParaFormattingIfNeeded(ostringstream& out, const QTextBlockFormat& bloc
         blockFmt.property(UserPropParaPaginationFlags).toInt() != 0 ||
         blockFmt.hasProperty(UserPropParaBorders) ||
         blockFmt.property(UserPropParaBorderBetween).toBool() ||
+        blockFmt.hasProperty(UserPropParaShading) ||
         !blockFmt.tabPositions().isEmpty();
     bool reset = lastParaFmtSet && NeedsParaReset(lastParaFmt, blockFmt);
     if (hasParaFormatting || reset) {

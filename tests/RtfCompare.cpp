@@ -496,6 +496,15 @@ static RtfCompareResult DoCompareDocuments(const RtfDocument& a, const RtfDocume
                                    static_cast<int>(paraB.format.layoutDirection), reason)) return RtfCompareResult::StructuralDiff;
                 if (CompareField(paraIdx, SIZE_MAX, "borderBetween",
                                    paraA.format.borderBetween, paraB.format.borderBetween, reason)) return RtfCompareResult::StructuralDiff;
+                if (CompareField(paraIdx, SIZE_MAX, "shading",
+                                   paraA.format.shading, paraB.format.shading, reason)) return RtfCompareResult::StructuralDiff;
+                if (CompareField(paraIdx, SIZE_MAX, "fillColorIndex",
+                                   paraA.format.fillColorIndex, paraB.format.fillColorIndex, reason)) return RtfCompareResult::StructuralDiff;
+                if (CompareField(paraIdx, SIZE_MAX, "backColorIndex",
+                                   paraA.format.backColorIndex, paraB.format.backColorIndex, reason)) return RtfCompareResult::StructuralDiff;
+                if (CompareField(paraIdx, SIZE_MAX, "shadingPattern",
+                                   static_cast<int>(paraA.format.shadingPattern),
+                                   static_cast<int>(paraB.format.shadingPattern), reason)) return RtfCompareResult::StructuralDiff;
                 {
                     const char* sideNames[4] = {"left", "top", "right", "bottom"};
                     for (size_t s = 0; s < 4; ++s) {

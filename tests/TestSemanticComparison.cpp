@@ -289,6 +289,14 @@ private slots:
     void ParaBorderBetweenParse();
     void ParaBorderBetweenRoundtrip();
     void DifferentParaBorderBetween();
+    void ParaShadingSolidParse();
+    void ParaShadingPartialParse();
+    void ParaShadingCbpatOnlyParse();
+    void ParaShadingPatternParse();
+    void ParaShadingRoundtrip();
+    void ParaShadingPatternRoundtrip();
+    void DifferentParaShading();
+    void DifferentParaShadingColor();
     void TwipsUnitsImportTabStop();
     void TwipsUnitsImportCellPadding();
     void TwipsUnitsExportMargins();
@@ -1817,6 +1825,69 @@ void TestSemanticComparison::ParaBorderBetweenRoundtrip() {
 void TestSemanticComparison::DifferentParaBorderBetween() {
     std::string rtfA = R"({\rtf1\ansi\deff0\brdrbtw\box\brdrs\brdrw10 Text\par})";
     std::string rtfB = R"({\rtf1\ansi\deff0\box\brdrs\brdrw10 Text\par})";
+    AssertRtfDifferent(rtfA, rtfB);
+}
+
+void TestSemanticComparison::ParaShadingSolidParse() {
+    RtfDocument doc = RtfParser{}.Parse(
+        R"({\rtf1\ansi\deff0\cfpat4\cbpat4\shading10000 Text\par})");
+    const RtfParagraph& para = std::get<RtfParagraph>(doc.elements[0]);
+    QCOMPARE(para.format.shading, 10000);
+    QCOMPARE(para.format.fillColorIndex, 4);
+    QCOMPARE(para.format.backColorIndex, 4);
+    QCOMPARE(para.format.shadingPattern, ParaShadingPattern::None);
+}
+
+void TestSemanticComparison::ParaShadingPartialParse() {
+    RtfDocument doc = RtfParser{}.Parse(
+        R"({\rtf1\ansi\deff0\shading5000\cfpat2\cbpat3 Text\par})");
+    const RtfParagraph& para = std::get<RtfParagraph>(doc.elements[0]);
+    QCOMPARE(para.format.shading, 5000);
+    QCOMPARE(para.format.fillColorIndex, 2);
+    QCOMPARE(para.format.backColorIndex, 3);
+}
+
+void TestSemanticComparison::ParaShadingCbpatOnlyParse() {
+    RtfDocument doc = RtfParser{}.Parse(
+        R"({\rtf1\ansi\deff0\cbpat2 Text\par})");
+    const RtfParagraph& para = std::get<RtfParagraph>(doc.elements[0]);
+    QCOMPARE(para.format.shading, -1);
+    QCOMPARE(para.format.fillColorIndex, -1);
+    QCOMPARE(para.format.backColorIndex, 2);
+}
+
+void TestSemanticComparison::ParaShadingPatternParse() {
+    RtfDocument doc = RtfParser{}.Parse(
+        R"({\rtf1\ansi\deff0\bgdkhoriz\cfpat1\cbpat2 Text\par})");
+    const RtfParagraph& para = std::get<RtfParagraph>(doc.elements[0]);
+    QCOMPARE(para.format.shadingPattern, ParaShadingPattern::DarkHorizontal);
+    QCOMPARE(para.format.fillColorIndex, 1);
+    QCOMPARE(para.format.backColorIndex, 2);
+}
+
+void TestSemanticComparison::ParaShadingRoundtrip() {
+    std::string rtf = R"({\rtf1\ansi\deff0\cfpat4\cbpat4\shading10000 Text\par \pard Next\par})";
+    Rte::RichTextEdit editor;
+    editor.Load(rtf, Rte::FormatMode::Rtf);
+    AssertRtfIdentical(rtf, editor.Save(Rte::FormatMode::Rtf));
+}
+
+void TestSemanticComparison::ParaShadingPatternRoundtrip() {
+    std::string rtf = R"({\rtf1\ansi\deff0\bghoriz\cfpat1\cbpat2\shading5000 Text\par \pard Next\par})";
+    Rte::RichTextEdit editor;
+    editor.Load(rtf, Rte::FormatMode::Rtf);
+    AssertRtfIdentical(rtf, editor.Save(Rte::FormatMode::Rtf));
+}
+
+void TestSemanticComparison::DifferentParaShading() {
+    std::string rtfA = R"({\rtf1\ansi\deff0\cfpat4\cbpat4\shading10000 Text\par})";
+    std::string rtfB = R"({\rtf1\ansi\deff0\cfpat4\cbpat4\shading5000 Text\par})";
+    AssertRtfDifferent(rtfA, rtfB);
+}
+
+void TestSemanticComparison::DifferentParaShadingColor() {
+    std::string rtfA = R"({\rtf1\ansi\deff0\cfpat4\cbpat4\shading10000 Text\par})";
+    std::string rtfB = R"({\rtf1\ansi\deff0\cfpat5\cbpat4\shading10000 Text\par})";
     AssertRtfDifferent(rtfA, rtfB);
 }
 

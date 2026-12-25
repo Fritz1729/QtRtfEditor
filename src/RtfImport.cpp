@@ -260,6 +260,13 @@ void BuildParagraph(QTextCursor& cursor, const RtfParagraph& para,
     if (para.format.borderBetween) {
         curFmt.setProperty(UserPropParaBorderBetween, true);
     }
+    if (para.format.shading != -1 || para.format.fillColorIndex != -1 ||
+        para.format.backColorIndex != -1 ||
+        para.format.shadingPattern != ParaShadingPattern::None) {
+        curFmt.setProperty(UserPropParaShading,
+            EncodeParaShading(para.format.shading, para.format.fillColorIndex,
+                              para.format.backColorIndex, para.format.shadingPattern));
+    }
     cursor.setBlockFormat(curFmt);
     prevListId = para.listId;
 
