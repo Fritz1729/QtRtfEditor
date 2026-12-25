@@ -20,7 +20,7 @@ void SkipGroup(InputReader& input) {
 bool HasNonWhitespaceText(const std::vector<RtfRun>& runs) {
     for (const RtfRun& run : runs)
         for (char c : run.text)
-            if (!std::isspace(static_cast<unsigned char>(c))) return true;
+            if (!IsWhitespace(c)) return true;
     return false;
 }
 

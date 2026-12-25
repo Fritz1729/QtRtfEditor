@@ -10,7 +10,7 @@ void ParsePictControl(InputReader& input, RtfImage& img) {
     if (input.IsEof()) return;
 
     char c = input.Peek();
-    if (IsWordChar(c)) {
+    if (IsAlpha(c)) {
         auto [word, arg] = input.ReadControlWord();
         bool hasArg = arg >= 0;
         if (word.empty()) return;

@@ -402,7 +402,7 @@ void RtfParser::ParseControl() {
         }
     } else if (c == 't') {
         // Tab character — only if not followed by more word chars (\trowd etc.)
-        if (_input.IsEof() || !_input.PeekIf(IsWordChar, 1)) {
+        if (_input.IsEof() || !_input.PeekIf(IsAlpha, 1)) {
             _input.SkipAs('t');
             _literalText += static_cast<char>(9);
             // Consume space delimiter for \t
@@ -574,7 +574,7 @@ void RtfParser::ParseFldInst() {
     string lowerInst;
     lowerInst.reserve(inst.size());
     transform(inst.begin(), inst.end(), back_inserter(lowerInst),
-        [](unsigned char c) { return tolower(c); });
+        [](char c) { return ToLowerAscii(c); });
 
     size_t hyperlinkPos = lowerInst.find("hyperlink");
     if (hyperlinkPos != string::npos) {
@@ -595,7 +595,7 @@ void RtfParser::ParseFldInst() {
                 // Internal bookmark: HYPERLINK \bkmk3 Name
                 // For now, treat \bkmk as bookmark reference
                 size_t skip = afterHyperlink + 1;
-                while (skip < inst.size() && IsWordChar(inst[skip])) skip++;
+                while (skip < inst.size() && IsAlpha(inst[skip])) skip++;
                 while (skip < inst.size() && (inst[skip] == ' ' || inst[skip] == '_')) skip++;
                 _fieldAnchorHref = string("#") + inst.substr(skip);
             } else {

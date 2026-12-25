@@ -1,4 +1,5 @@
 #include "RtfCharset.h"
+#include "RtfInputReader.h"
 
 #include <algorithm>
 #include <array>
@@ -61,7 +62,7 @@ int MapHexByteToCodepoint(int byte, int fcharset, int codePage, const std::strin
     if (fcharset == 2) {
         std::string lower = fontFamily;
         std::transform(lower.begin(), lower.end(), lower.begin(),
-                        [](unsigned char c) { return std::tolower(c); });
+                        [](char c) { return ToLowerAscii(c); });
         if (lower == "symbol") {
             return MapSymbolByte(byte);
         }

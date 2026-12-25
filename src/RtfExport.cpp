@@ -1,4 +1,5 @@
 #include "RtfExport.h"
+#include "RtfInputReader.h"
 #include "RtfQtConversions.h"
 #include "RtfExportContext.h"
 
@@ -88,7 +89,7 @@ string ExportRtf(const QTextDocument& document) {
         fonttblOut << "{\\f" << i;
         string lower = family;
         transform(lower.begin(), lower.end(), lower.begin(),
-                        [](unsigned char c) { return tolower(c); });
+                        [](char c) { return ToLowerAscii(c); });
         auto it = typeHints.find(lower);
         if (it != typeHints.end()) {
             fonttblOut << it->second;

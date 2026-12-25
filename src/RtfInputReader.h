@@ -8,8 +8,8 @@
 
 namespace Rte {
 
-[[nodiscard]] constexpr bool IsWordChar(char c) {
-    return std::isalpha(static_cast<unsigned char>(c));
+[[nodiscard]] constexpr bool IsAlpha(char c) {
+    return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z');
 }
 
 [[nodiscard]] constexpr bool IsDigit(char c) {
@@ -17,11 +17,15 @@ namespace Rte {
 }
 
 [[nodiscard]] constexpr bool IsWhitespace(char c) {
-    return std::isspace(static_cast<unsigned char>(c));
+    return c == ' ' || c == '\t' || c == '\n' || c == '\v' || c == '\f' || c == '\r';
 }
 
 [[nodiscard]] constexpr bool IsPrintable(char c) {
-    return std::isprint(static_cast<unsigned char>(c));
+    return c >= ' ' && c <= '~';
+}
+
+[[nodiscard]] constexpr char ToLowerAscii(char c) {
+    return (c >= 'A' && c <= 'Z') ? static_cast<char>(c - 'A' + 'a') : c;
 }
 
 [[nodiscard]] constexpr bool IsHexDigit(char c) {

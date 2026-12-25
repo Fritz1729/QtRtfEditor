@@ -30,7 +30,7 @@ bool InputReader::AdvanceIf(char c) {
 bool InputReader::Matches(std::string_view s) const {
     if (_pos + s.size() > _input.size()) return false;
     if (_input.compare(_pos, s.size(), s) != 0) return false;
-    if (_pos + s.size() < _input.size() && IsWordChar(_input[_pos + s.size()])) return false;
+    if (_pos + s.size() < _input.size() && IsAlpha(_input[_pos + s.size()])) return false;
     return true;
 }
 
@@ -59,7 +59,7 @@ std::pair<std::string, int> InputReader::ReadControlWord() {
     std::string word;
     int arg = 0;
     bool hasArg = false;
-    while (!IsEof() && (IsWordChar(_input[_pos]) || IsDigit(_input[_pos]))) {
+    while (!IsEof() && (IsAlpha(_input[_pos]) || IsDigit(_input[_pos]))) {
         if (_input[_pos] >= '0' && _input[_pos] <= '9') {
             arg = AccumulateDecimalDigit(arg, _input[_pos] - '0');
             hasArg = true;
@@ -72,7 +72,7 @@ std::pair<std::string, int> InputReader::ReadControlWord() {
 }
 
 void InputReader::ConsumeControlDelimiter(bool hasArg) {
-    if (hasArg && !IsEof() && !IsWordChar(_input[_pos]) && _input[_pos] != '\\' &&
+    if (hasArg && !IsEof() && !IsAlpha(_input[_pos]) && _input[_pos] != '\\' &&
             _input[_pos] != '}' && _input[_pos] != '{') {
         _pos++;
     } else if (!hasArg && !IsEof() && _input[_pos] == ' ') {
@@ -108,7 +108,7 @@ std::string InputReader::ReadStarDestWord() {
     if (!IsEof() && PeekIs('\\')) {
         Advance();
         SkipWhitespace();
-        if (!IsEof() && IsWordChar(Peek())) {
+        if (!IsEof() && IsAlpha(Peek())) {
             auto [w, a] = ReadControlWord();
             word = w;
         }

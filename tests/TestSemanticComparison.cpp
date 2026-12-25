@@ -12,6 +12,7 @@
 #include <QtTest>
 #include <stdexcept>
 #include "RtfCompare.h"
+#include "RtfInputReader.h"
 #include "RtfParser.h"
 #include <RichTextEdit/RichTextEdit.h>
 
@@ -238,6 +239,9 @@ private slots:
 
     // Negative \fi (hanging indent)
     void NegativeFirstLineIndent();
+
+    // ASCII helpers must not depend on the C locale
+    void AsciiHelpersLocaleIndependent();
 
     // Unicode escape equivalence
     void UnicodeCharIdenticalToLiteral();
@@ -1333,6 +1337,20 @@ void TestSemanticComparison::NegativeFirstLineIndent() {
     QVERIFY(std::holds_alternative<RtfParagraph>(doc.elements[0]));
     const RtfParagraph& para = std::get<RtfParagraph>(doc.elements[0]);
     QCOMPARE(para.format.firstLineIndent, -200);
+}
+
+void TestSemanticComparison::AsciiHelpersLocaleIndependent() {
+    // 'I' must map to 'i' (not the Turkish dotless 'ı') so HYPERLINK
+    // detection works in every locale.
+    QCOMPARE(ToLowerAscii('I'), 'i');
+    QCOMPARE(ToLowerAscii('H'), 'h');
+    QCOMPARE(ToLowerAscii('a'), 'a');
+    QCOMPARE(ToLowerAscii('1'), '1');
+    QVERIFY(IsWhitespace(' ') && IsWhitespace('\t') && IsWhitespace('\n')
+            && IsWhitespace('\v') && IsWhitespace('\f') && IsWhitespace('\r'));
+    QVERIFY(!IsWhitespace('a') && !IsWhitespace('\0'));
+    QVERIFY(IsPrintable(' ') && IsPrintable('~'));
+    QVERIFY(!IsPrintable('\t') && !IsPrintable('\x7f'));
 }
 
 void TestSemanticComparison::UnicodeCharIdenticalToLiteral() {
