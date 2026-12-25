@@ -21,6 +21,33 @@ using namespace std;
 
 namespace Rte {
 
+// Control words of a \pntext fragment, in order, with arguments. Literal
+// text (the example number/bullet) is skipped: two fragments with the same
+// control words but different literals are the same marker.
+static vector<string> PntextControlWords(const string& frag) {
+    vector<string> words;
+    size_t i = 0;
+    while (i < frag.size()) {
+        if (frag[i] != '\\') {
+            ++i;
+            continue;
+        }
+        size_t start = i;
+        ++i;
+        if (i < frag.size() && frag[i] == '\'' && i + 2 < frag.size()) {
+            i += 3; // \'XX hex escape
+        } else if (i < frag.size() && IsAlpha(frag[i])) {
+            while (i < frag.size() && IsAlpha(frag[i])) ++i;
+            if (i < frag.size() && frag[i] == '-') ++i;
+            while (i < frag.size() && IsDigit(frag[i])) ++i;
+        } else if (i < frag.size()) {
+            ++i; // single-character escape such as \\ or \{
+        }
+        words.push_back(frag.substr(start, i - start));
+    }
+    return words;
+}
+
 // Keep the format field tables in sync with the control word enums.
 static_assert(kRunFormatBoolFields.size() == static_cast<std::size_t>(RtfControl::CharProp::COUNT));
 static_assert(kRunFormatIntFields.size() == static_cast<std::size_t>(RtfControl::CharSetProp::COUNT));
@@ -325,6 +352,15 @@ void RtfParser::ParseGroup() {
             // changes stay in the raw fragment; only this opening state is lost
             // otherwise).
             _currentParagraph.pntextOpenFormat = _scopes.format;
+            // Some writers emit \pntext twice for one paragraph (once before
+            // \pard, once inside it), differing only in the example literal.
+            // Such a duplicate is dropped below; the last group wins.
+            bool hadPrev = !_currentParagraph.pntextRtf.empty();
+            string prevFrag = _currentParagraph.pntextRtf;
+            size_t prevRunCount = _currentParagraph.runs.size();
+            bool onlyPntextRuns = std::all_of(_currentParagraph.runs.begin(),
+                                              _currentParagraph.runs.end(),
+                                              [](const RtfRun& run) { return run.format.inPntext; });
             // Capture raw RTF fragment for roundtrip preservation, then parse content normally
             _input.SkipDigits();
             _input.SkipWhitespace();
@@ -334,6 +370,10 @@ void RtfParser::ParseGroup() {
             FinalizeRun();
             _scopes.format.inPntext = false;
             string frag = _input.Substring(fragStart, _input.Pos());
+            if (hadPrev && onlyPntextRuns && PntextControlWords(frag) == PntextControlWords(prevFrag)) {
+                _currentParagraph.runs.erase(_currentParagraph.runs.begin(),
+                                             _currentParagraph.runs.begin() + static_cast<std::ptrdiff_t>(prevRunCount));
+            }
             _currentParagraph.pntextRtf = frag;
             _input.SkipAs('}');
             return;

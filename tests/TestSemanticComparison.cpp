@@ -232,6 +232,9 @@ private slots:
     void DifferentPntext();
     void PntextDifferentFontFamilies();
     void PntextSameFamilyDifferentIndex();
+    void DoublePntextDuplicateDeduped();
+    void DoublePntextDifferentFormattingNotDeduped();
+    void DoublePntextBodyBetweenNotDeduped();
 
     // \highlight structural preservation
     void DifferentHighlight();
@@ -1307,6 +1310,32 @@ void TestSemanticComparison::PntextSameFamilyDifferentIndex() {
     std::string rtfA = R"({\rtf1\ansi\deff0{\fonttbl{\f0\fswiss\fcharset0 Arial;}}{\pntext\f0\'b7\tab}\f0 Bullet\par})";
     std::string rtfB = R"({\rtf1\ansi\deff0{\fonttbl{\f0\froman\fcharset0 Times;}{\f1\fswiss\fcharset0 Arial;}}{\pntext\f1\'b7\tab}\f1 Bullet\par})";
     AssertRtfIdentical(rtfA, rtfB);
+}
+
+void TestSemanticComparison::DoublePntextDuplicateDeduped() {
+    // Some writers emit \pntext twice for one paragraph (once before \pard,
+    // once inside it), differing only in the example literal. The duplicate
+    // must be dropped so the roundtrip keeps only the last group.
+    std::string rtfA = R"({\rtf1\ansi\deff0{\pntext\f0 2\tab}\pard{\pntext\f0 3\tab}Body\par})";
+    std::string rtfB = R"({\rtf1\ansi\deff0{\pntext\f0 3\tab}Body\par})";
+    AssertRtfIdentical(rtfA, rtfB);
+}
+
+void TestSemanticComparison::DoublePntextDifferentFormattingNotDeduped() {
+    // Different control words (\f0 vs \f1) are not a duplicate: both markers
+    // must stay, so the double form differs from the single form.
+    std::string rtfA = R"({\rtf1\ansi\deff0{\pntext\f0 2\tab}\pard{\pntext\f1 3\tab}Body\par})";
+    std::string rtfB = R"({\rtf1\ansi\deff0{\pntext\f1 3\tab}Body\par})";
+    AssertRtfDifferent(rtfA, rtfB);
+}
+
+void TestSemanticComparison::DoublePntextBodyBetweenNotDeduped() {
+    // Body text between the two groups breaks the duplicate pattern: the
+    // first marker must stay, so the double form differs from the form
+    // with the first marker removed.
+    std::string rtfA = R"({\rtf1\ansi\deff0{\pntext\f0 2\tab}\b Body\b0{\pntext\f0 3\tab}\par})";
+    std::string rtfB = R"({\rtf1\ansi\deff0\b Body\b0{\pntext\f0 3\tab}\par})";
+    AssertRtfDifferent(rtfA, rtfB);
 }
 
 void TestSemanticComparison::DifferentHighlight() {
