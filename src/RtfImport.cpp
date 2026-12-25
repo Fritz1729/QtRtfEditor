@@ -259,10 +259,17 @@ void BuildParagraph(QTextCursor& cursor, const RtfParagraph& para,
         curFmt.setProperty(UserPropParaPaginationFlags, paginationFlags);
     }
     bool hasBorder = false;
-    for (const ParaBorder& border : para.format.borders)
+    std::array<ParaBorderRgb, 4> borderRgbs{};
+    for (size_t i = 0; i < para.format.borders.size(); ++i) {
+        const ParaBorder& border = para.format.borders[i];
         hasBorder = hasBorder || border.style != BorderStyle::None;
+        borderRgbs[i].style = border.style;
+        borderRgbs[i].width = border.width;
+        borderRgbs[i].color = ResolveColor(border.colorIndex, doc, 1);
+        borderRgbs[i].spacing = border.spacing;
+    }
     if (hasBorder) {
-        curFmt.setProperty(UserPropParaBorders, EncodeParaBorders(para.format.borders));
+        curFmt.setProperty(UserPropParaBorders, EncodeParaBorders(borderRgbs));
     }
     if (para.format.borderBetween) {
         curFmt.setProperty(UserPropParaBorderBetween, true);
@@ -271,8 +278,10 @@ void BuildParagraph(QTextCursor& cursor, const RtfParagraph& para,
         para.format.backColorIndex != -1 ||
         para.format.shadingPattern != ParaShadingPattern::None) {
         curFmt.setProperty(UserPropParaShading,
-            EncodeParaShading(para.format.shading, para.format.fillColorIndex,
-                              para.format.backColorIndex, para.format.shadingPattern));
+            EncodeParaShading(para.format.shading,
+                              ResolveColor(para.format.fillColorIndex, doc, 1),
+                              ResolveColor(para.format.backColorIndex, doc, 1),
+                              para.format.shadingPattern));
     }
     cursor.setBlockFormat(curFmt);
     prevListId = para.listId;

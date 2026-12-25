@@ -133,7 +133,8 @@ void EmitTwipsTag(ostringstream& out, double val, const char* tag) {
     }
 }
 
-void EmitParaFormatting(ostringstream& out, const QTextBlockFormat& blockFmt) {
+void EmitParaFormatting(ostringstream& out, const QTextBlockFormat& blockFmt,
+                        const vector<QColor>& colorList) {
     out << AlignmentToRtf(blockFmt.alignment());
     if (blockFmt.layoutDirection() == Qt::RightToLeft) out << "\\rtlpar ";
     const int paginationFlags = blockFmt.property(UserPropParaPaginationFlags).toInt();
@@ -144,28 +145,30 @@ void EmitParaFormatting(ostringstream& out, const QTextBlockFormat& blockFmt) {
     if (blockFmt.property(UserPropParaBorderBetween).toBool())
         out << "\\brdrbtw ";
     if (blockFmt.hasProperty(UserPropParaBorders)) {
-        const std::array<ParaBorder, 4> borders =
+        const std::array<ParaBorderRgb, 4> borders =
             DecodeParaBorders(blockFmt.property(UserPropParaBorders).toString());
         for (size_t i = 0; i < borders.size(); ++i) {
             if (borders[i].style == BorderStyle::None) continue;
             out << kParaBorderSideTags[i] << ParaBorderStyleTag(borders[i].style);
             if (borders[i].width != 0) out << "\\brdrw" << borders[i].width;
             if (borders[i].spacing != 0) out << "\\brsp" << borders[i].spacing;
-            if (borders[i].colorIndex != 0) out << "\\brdrcf" << borders[i].colorIndex;
+            const int colorIdx = LookupColorIndex(borders[i].color, colorList);
+            if (colorIdx != 0) out << "\\brdrcf" << colorIdx;
             out << ' ';
         }
     }
     if (blockFmt.hasProperty(UserPropParaShading)) {
         int shading = -1;
-        int fillColorIndex = -1;
-        int backColorIndex = -1;
+        QColor fillColor, backColor;
         ParaShadingPattern pattern = ParaShadingPattern::None;
         DecodeParaShading(blockFmt.property(UserPropParaShading).toString(),
-                          shading, fillColorIndex, backColorIndex, pattern);
+                          shading, fillColor, backColor, pattern);
         if (pattern != ParaShadingPattern::None) out << ShadingPatternTag(pattern) << ' ';
         if (shading != -1) out << "\\shading" << shading << ' ';
-        if (fillColorIndex != -1) out << "\\cfpat" << fillColorIndex << ' ';
-        if (backColorIndex != -1) out << "\\cbpat" << backColorIndex << ' ';
+        const int fillIdx = LookupColorIndex(fillColor, colorList);
+        if (fillIdx != 0) out << "\\cfpat" << fillIdx << ' ';
+        const int backIdx = LookupColorIndex(backColor, colorList);
+        if (backIdx != 0) out << "\\cbpat" << backIdx << ' ';
     }
     EmitTwipsTag(out, blockFmt.leftMargin(), "li");
     EmitTwipsTag(out, blockFmt.textIndent(), "fi");
@@ -245,7 +248,8 @@ bool NeedsParaReset(const QTextBlockFormat& last, const QTextBlockFormat& blockF
 }
 
 void EmitParaFormattingIfNeeded(ostringstream& out, const QTextBlockFormat& blockFmt,
-    QTextBlockFormat& lastParaFmt, bool& lastParaFmtSet) {
+    QTextBlockFormat& lastParaFmt, bool& lastParaFmtSet,
+    const vector<QColor>& colorList) {
     bool hasParaFormatting = blockFmt.layoutDirection() == Qt::RightToLeft ||
         blockFmt.alignment() != Qt::AlignLeft ||
         blockFmt.leftMargin() != 0 || blockFmt.textIndent() != 0 ||
@@ -261,7 +265,7 @@ void EmitParaFormattingIfNeeded(ostringstream& out, const QTextBlockFormat& bloc
     bool reset = lastParaFmtSet && NeedsParaReset(lastParaFmt, blockFmt);
     if (hasParaFormatting || reset) {
         out << "\\pard ";
-        if (hasParaFormatting) EmitParaFormatting(out, blockFmt);
+        if (hasParaFormatting) EmitParaFormatting(out, blockFmt, colorList);
     }
     lastParaFmt = blockFmt;
     lastParaFmtSet = true;

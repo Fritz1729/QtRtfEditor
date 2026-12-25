@@ -199,41 +199,55 @@ inline BorderStyle RtfBorderStyleFor(QTextFrameFormat::BorderStyle v) {
     return BorderStyle::None;
 }
 
+// One side of a paragraph border with its color resolved to RGB (invalid
+// color = auto/not given), so export can re-index it against the document's
+// \colortbl instead of re-emitting a stale color-table index.
+struct ParaBorderRgb {
+    BorderStyle style = BorderStyle::None;
+    int width = 0;
+    QColor color;
+    int spacing = 0;
+};
+
 // Paragraph borders are stored on the block format as a compact string:
-// one "style,width,colorIndex,spacing" group per side (left, top, right,
-// bottom), separated by ';'. Only set when at least one side has a style.
-inline QString EncodeParaBorders(const std::array<ParaBorder, 4>& borders) {
+// one "style,width,red,green,blue,spacing" group per side (left, top, right,
+// bottom), separated by ';' (-1,-1,-1 = invalid color). Only set when at
+// least one side has a style.
+inline QString EncodeParaBorders(const std::array<ParaBorderRgb, 4>& borders) {
     QStringList groups;
-    for (const ParaBorder& border : borders) {
-        groups << QString("%1,%2,%3,%4")
+    for (const ParaBorderRgb& border : borders) {
+        groups << QString("%1,%2,%3,%4,%5,%6")
                       .arg(static_cast<int>(border.style))
                       .arg(border.width)
-                      .arg(border.colorIndex)
+                      .arg(border.color.isValid() ? border.color.red() : -1)
+                      .arg(border.color.isValid() ? border.color.green() : -1)
+                      .arg(border.color.isValid() ? border.color.blue() : -1)
                       .arg(border.spacing);
     }
     return groups.join(';');
 }
 
 // Paragraph shading is stored on the block format as one compact string
-// "shading,fillColorIndex,backColorIndex,pattern" (-1 = not given). Only set
-// when at least one shading control word was present. The color indices are
-// kept raw: they are re-emitted verbatim, so this only roundtrips correctly
-// as long as the color table is not re-indexed (the same trade-off as
-// paragraph border colors).
-inline QString EncodeParaShading(int shading, int fillColorIndex, int backColorIndex,
-                                 ParaShadingPattern pattern) {
-    return QString("%1,%2,%3,%4")
-        .arg(shading).arg(fillColorIndex).arg(backColorIndex)
+// "shading;fillRgb;backRgb;pattern" (fillRgb/backRgb are "r,g,b" or empty
+// when not given). Only set when at least one shading control word was
+// present. Colors are stored resolved, so export re-indexes them against
+// the document's \colortbl.
+inline QString EncodeParaShading(int shading, const QColor& fillColor,
+                                 const QColor& backColor, ParaShadingPattern pattern) {
+    return QString("%1;%2;%3;%4")
+        .arg(shading)
+        .arg(fillColor.isValid() ? ColorToRgbString(fillColor) : QString())
+        .arg(backColor.isValid() ? ColorToRgbString(backColor) : QString())
         .arg(static_cast<int>(pattern));
 }
 
-inline void DecodeParaShading(const QString& encoded, int& shading, int& fillColorIndex,
-                              int& backColorIndex, ParaShadingPattern& pattern) {
-    const QStringList parts = encoded.split(',');
+inline void DecodeParaShading(const QString& encoded, int& shading, QColor& fillColor,
+                              QColor& backColor, ParaShadingPattern& pattern) {
+    const QStringList parts = encoded.split(';');
     if (parts.size() != 4) return;
     shading = parts[0].toInt();
-    fillColorIndex = parts[1].toInt();
-    backColorIndex = parts[2].toInt();
+    fillColor = ParseRgbString(parts[1]);
+    backColor = ParseRgbString(parts[2]);
     pattern = static_cast<ParaShadingPattern>(parts[3].toInt());
 }
 
@@ -257,17 +271,20 @@ inline std::vector<TabLeader> DecodeTabLeaders(const QString& encoded) {
     return leaders;
 }
 
-inline std::array<ParaBorder, 4> DecodeParaBorders(const QString& encoded) {
-    std::array<ParaBorder, 4> borders{};
+inline std::array<ParaBorderRgb, 4> DecodeParaBorders(const QString& encoded) {
+    std::array<ParaBorderRgb, 4> borders{};
     const QStringList groups = encoded.split(';');
     for (int i = 0; i < 4 && i < groups.size(); ++i) {
         const QStringList parts = groups[static_cast<size_t>(i)].split(',');
-        if (parts.size() != 4) continue;
+        if (parts.size() != 6) continue;
         borders[static_cast<size_t>(i)].style =
             static_cast<BorderStyle>(parts[0].toInt());
         borders[static_cast<size_t>(i)].width = parts[1].toInt();
-        borders[static_cast<size_t>(i)].colorIndex = parts[2].toInt();
-        borders[static_cast<size_t>(i)].spacing = parts[3].toInt();
+        if (parts[2] != "-1" || parts[3] != "-1" || parts[4] != "-1") {
+            borders[static_cast<size_t>(i)].color =
+                QColor(parts[2].toInt(), parts[3].toInt(), parts[4].toInt());
+        }
+        borders[static_cast<size_t>(i)].spacing = parts[5].toInt();
     }
     return borders;
 }

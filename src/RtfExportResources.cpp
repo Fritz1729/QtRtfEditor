@@ -88,6 +88,24 @@ void CollectDocumentResources(const QTextDocument& document, const QFont& defaul
         QVariant pntextCfVar = block.blockFormat().property(UserPropBlockPntextCharFormat);
         if (pntextCfVar.isValid() && pntextCfVar.canConvert<QTextCharFormat>())
             collector.CollectFormatResources(pntextCfVar.value<QTextCharFormat>());
+
+        // Paragraph border/shading colors live only in block-format
+        // properties; collect them so \colortbl covers them too.
+        if (block.blockFormat().hasProperty(UserPropParaBorders)) {
+            for (const ParaBorderRgb& border :
+                    DecodeParaBorders(block.blockFormat().property(UserPropParaBorders).toString())) {
+                if (border.color.isValid()) CollectColor(border.color, res.colorList);
+            }
+        }
+        if (block.blockFormat().hasProperty(UserPropParaShading)) {
+            int shading = -1;
+            QColor fillColor, backColor;
+            ParaShadingPattern pattern = ParaShadingPattern::None;
+            DecodeParaShading(block.blockFormat().property(UserPropParaShading).toString(),
+                              shading, fillColor, backColor, pattern);
+            if (fillColor.isValid()) CollectColor(fillColor, res.colorList);
+            if (backColor.isValid()) CollectColor(backColor, res.colorList);
+        }
     }
 }
 

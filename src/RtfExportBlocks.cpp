@@ -49,7 +49,7 @@ void BlockExportContext::ExportBlock(const QTextBlock& block, bool isTableCell, 
         }
         firstBlock = false;
         QTextBlockFormat blockFmt = block.blockFormat();
-        EmitParaFormattingIfNeeded(out, blockFmt, lastParaFmt, lastParaFmtSet);
+        EmitParaFormattingIfNeeded(out, blockFmt, lastParaFmt, lastParaFmtSet, colorList);
         out << "\\par\n";
         return;
     }
@@ -68,7 +68,7 @@ void BlockExportContext::ExportBlock(const QTextBlock& block, bool isTableCell, 
         }
     }
 
-    EmitParaFormattingIfNeeded(out, blockFmt, lastParaFmt, lastParaFmtSet);
+    EmitParaFormattingIfNeeded(out, blockFmt, lastParaFmt, lastParaFmtSet, colorList);
 
     // The character format state entering the block: the font is carried over
     // from the previous block, everything else is default (the prior block

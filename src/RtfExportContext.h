@@ -71,10 +71,12 @@ std::string RtfEscape(const QString& text);
 std::string AlignmentToRtf(Qt::Alignment alignment);
 void EmitColorEntry(std::ostream& out, const QColor& color);
 void EmitTwipsTag(std::ostringstream& out, double val, const char* tag);
-void EmitParaFormatting(std::ostringstream& out, const QTextBlockFormat& blockFmt);
+void EmitParaFormatting(std::ostringstream& out, const QTextBlockFormat& blockFmt,
+                        const std::vector<QColor>& colorList);
 bool NeedsParaReset(const QTextBlockFormat& last, const QTextBlockFormat& blockFmt);
 void EmitParaFormattingIfNeeded(std::ostringstream& out, const QTextBlockFormat& blockFmt,
-                                QTextBlockFormat& lastParaFmt, bool& lastParaFmtSet);
+                                QTextBlockFormat& lastParaFmt, bool& lastParaFmtSet,
+                                const std::vector<QColor>& colorList);
 void CollectColor(const QColor& col, std::vector<QColor>& list);
 int LookupColorIndex(const QColor& col, const std::vector<QColor>& list);
 void CollectBorderColor(const QBrush& brush, std::vector<QColor>& colorList);
