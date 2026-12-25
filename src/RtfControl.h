@@ -18,6 +18,9 @@ struct RtfControl {
         ToggleCharProp,
         SetCharProp,
         SetParaProp,
+        SetParaFlag,
+        SetParaDirection,
+        SetCharDirection,
         SetAlignment,
         SetUlStyle,
         SetCapitalization,
@@ -41,6 +44,10 @@ struct RtfControl {
     enum class ParaProp : uint8_t {
         LeftIndent, FirstLineIndent, RightIndent, SpaceBefore, SpaceAfter,
         LineHeight, SlMult, TabStop, ListLevel,
+        COUNT,
+    };
+    enum class ParaFlag : uint8_t {
+        Keep, KeepNext, NoWidCtlPar, NoLine,
         COUNT,
     };
     enum class CharSetProp : uint8_t {
@@ -68,6 +75,7 @@ struct RtfControl {
         CharProp charProp;
         CharSetProp charSetProp;
         ParaProp paraProp;
+        ParaFlag paraFlag;
         TableCtrlWord tableCtrlWord;
         uint32_t specialChar;
     };

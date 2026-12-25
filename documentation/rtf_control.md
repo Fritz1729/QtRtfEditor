@@ -117,6 +117,13 @@ Status legend:
 | `\saN` | SetParaProp::SpaceAfter | Full roundtrip |
 | `\slN` | SetParaProp::LineHeight | Full roundtrip |
 | `\slmultN` | SetParaProp::SlMult | Roundtrip (stored as block user property, not rendered) |
+| `\keep` / `\keep0` | SetParaFlag::Keep | Roundtrip (stored as block user property, not rendered) |
+| `\keepn` / `\keepn0` | SetParaFlag::KeepNext | Roundtrip (stored as block user property, not rendered) |
+| `\nowidctlpar` / `\nowidctlpar0` | SetParaFlag::NoWidCtlPar | Roundtrip (stored as block user property, not rendered) |
+| `\noline` / `\noline0` | SetParaFlag::NoLine | Roundtrip (stored as block user property, not rendered) |
+| `\rtlpar` / `\ltrpar` | SetParaDirection | Full roundtrip (LTR is default, omitted on export) |
+| `\rtlch` / `\ltrch` | SetCharDirection | Full roundtrip (emitted only on direction change) |
+| `\fbidis` | HeaderMetadata | Roundtrip (document metadata, not rendered) |
 | `\txN` | SetParaProp::TabStop | Full roundtrip |
 | `\par` | EmitParagraph | Full roundtrip |
 | `\pard` | HeaderMetadata (reset) | Full roundtrip |
@@ -247,7 +254,7 @@ Status legend:
 | Control Word | Reason |
 |--------------|--------|
 | `\v` | Cannot hide text while preserving layout in Qt |
-| `\rtlch` / `\ltrch` | No BIDI library |
+| `\rtl` / `\ltr` | Paragraph direction is carried by `\rtlpar` / `\ltrpar` instead |
 | `\sectd` | No Qt section/page layout API |
 | `\field` | Word-specific field codes (`HYPERLINK` fields are supported) |
 | `\stylesheet` | Word style system |

@@ -42,7 +42,7 @@ void WriteConditionalFormatOff(ostringstream& out, const RtfRunFormat& cur, cons
 }
 
 bool IsFormatActive(const RtfRunFormat& fmt) {
-    return fmt.bold || fmt.italic || fmt.superscript || fmt.subscript ||
+    return fmt.layoutDirection == Qt::RightToLeft || fmt.bold || fmt.italic || fmt.superscript || fmt.subscript ||
         fmt.colorIndex > 0 || fmt.bgColorIndex > 0 ||
         fmt.underlineStyle != RtfUnderlineStyle::NoUnderline || fmt.strikeOut ||
         fmt.capitalization != QFont::MixedCase || fmt.kerning || fmt.protected_ ||
@@ -134,8 +134,14 @@ void EmitTwipsTag(ostringstream& out, double val, const char* tag) {
 
 void EmitParaFormatting(ostringstream& out, const QTextBlockFormat& blockFmt) {
     out << AlignmentToRtf(blockFmt.alignment());
+    if (blockFmt.layoutDirection() == Qt::RightToLeft) out << "\\rtlpar ";
+    const int paginationFlags = blockFmt.property(UserPropParaPaginationFlags).toInt();
+    if (paginationFlags & ParaPaginationKeep) out << "\\keep ";
+    if (paginationFlags & ParaPaginationKeepNext) out << "\\keepn ";
+    if (paginationFlags & ParaPaginationNoWidCtlPar) out << "\\nowidctlpar ";
+    if (paginationFlags & ParaPaginationNoLine) out << "\\noline ";
     EmitTwipsTag(out, blockFmt.leftMargin(), "li");
-    EmitTwipsTag(out, blockFmt.indent(), "fi");
+    EmitTwipsTag(out, blockFmt.textIndent(), "fi");
     EmitTwipsTag(out, blockFmt.rightMargin(), "ri");
     EmitTwipsTag(out, blockFmt.topMargin(), "sb");
     EmitTwipsTag(out, blockFmt.bottomMargin(), "sa");
@@ -172,23 +178,31 @@ void EmitParaFormatting(ostringstream& out, const QTextBlockFormat& blockFmt) {
 }
 
 bool NeedsParaReset(const QTextBlockFormat& last, const QTextBlockFormat& blockFmt) {
-    return blockFmt.alignment() != last.alignment() ||
+    // Qt reports an unset layout direction as a sentinel value, not LTR;
+    // only RTL differs from the default.
+    return (blockFmt.layoutDirection() == Qt::RightToLeft) !=
+               (last.layoutDirection() == Qt::RightToLeft) ||
+        blockFmt.alignment() != last.alignment() ||
         blockFmt.leftMargin() != last.leftMargin() ||
         blockFmt.rightMargin() != last.rightMargin() ||
         blockFmt.topMargin() != last.topMargin() ||
         blockFmt.bottomMargin() != last.bottomMargin() ||
-        blockFmt.indent() != last.indent() ||
+        blockFmt.textIndent() != last.textIndent() ||
         blockFmt.lineHeightType() != last.lineHeightType() ||
-        blockFmt.lineHeight() != last.lineHeight();
+        blockFmt.lineHeight() != last.lineHeight() ||
+        blockFmt.property(UserPropParaPaginationFlags).toInt() !=
+            last.property(UserPropParaPaginationFlags).toInt();
 }
 
 void EmitParaFormattingIfNeeded(ostringstream& out, const QTextBlockFormat& blockFmt,
     QTextBlockFormat& lastParaFmt, bool& lastParaFmtSet) {
-    bool hasParaFormatting = blockFmt.alignment() != Qt::AlignLeft ||
-        blockFmt.leftMargin() != 0 || blockFmt.indent() != 0 ||
+    bool hasParaFormatting = blockFmt.layoutDirection() == Qt::RightToLeft ||
+        blockFmt.alignment() != Qt::AlignLeft ||
+        blockFmt.leftMargin() != 0 || blockFmt.textIndent() != 0 ||
         blockFmt.rightMargin() != 0 || blockFmt.topMargin() != 0 ||
         blockFmt.bottomMargin() != 0 ||
         blockFmt.lineHeightType() == QTextBlockFormat::FixedHeight ||
+        blockFmt.property(UserPropParaPaginationFlags).toInt() != 0 ||
         !blockFmt.tabPositions().isEmpty();
     bool reset = lastParaFmtSet && NeedsParaReset(lastParaFmt, blockFmt);
     if (hasParaFormatting || reset) {

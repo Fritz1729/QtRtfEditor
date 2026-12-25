@@ -117,7 +117,7 @@ These features are parsed and preserved through roundtrip, but cannot be rendere
 ### Complex Text
 
 - **Asian/East Asian fonts** (`\fscript`, `\fdecor`, `\stshfdbchN`, `\stshfhichN`, `\stshfbiN`, `\fcharset134/136/129`) — requires external shaping library
-- **Bidirectional text** (`\rtlch`, `\ltrch`, `\rtl`, `\ltrpar`, `\fbidis`) — no platform BIDI library
+- **Bidirectional text** — `\rtlch` / `\ltrch`, `\rtlpar` / `\ltrpar`, and `\fbidis` roundtrip via Qt layout direction; `\rtl` / `\ltr` are not supported (use `\rtlpar` / `\ltrpar`)
 - **Complex script shaping** (Indic, Thai, Arabic) — requires HarfBuzz/UCDraw
 
 ## DeffN and DeftabN Scope

@@ -237,8 +237,13 @@ struct ParagraphFormat {
     int rightIndent = 0;
     int spaceBefore = 0;
     int spaceAfter = 0;
-    int lineHeight = 0;
-    int slMult = 1;
+    int lineHeight = 0;  // Fixed line height in twips; 0 = no fixed height
+    int slMult = 1;      // Line spacing as a multiple of single spacing
+    bool keep = false;        // Do not split this paragraph across a page break
+    bool keepNext = false;    // Keep this paragraph on the same page as the next one
+    bool noWidCtlPar = false; // Widow/orphan control off: a single line may be stranded at a page edge
+    bool noLine = false;      // Exclude this paragraph from line numbering
+    Qt::LayoutDirection layoutDirection = Qt::LeftToRight;  // Base direction of the paragraph text (RTL for Arabic/Hebrew etc.)
     std::vector<TabStop> tabStops;
 
     bool operator==(const ParagraphFormat& other) const = default;
@@ -268,6 +273,7 @@ struct RtfRunFormat {
     bool isAnchor = false;
     std::string anchorHref;
     bool inPntext = false;
+    Qt::LayoutDirection layoutDirection = Qt::LeftToRight;  // Base direction of this run, overriding the paragraph direction
 
     bool operator==(const RtfRunFormat& other) const = default;
 };
@@ -383,6 +389,7 @@ struct RtfDocument {
     int ucByteCount = 1;
     int codePage = 1252;
     int defaultTabStopTwips = kDefaultTabStopTwips;
+    bool firstBidi = false;  // Header flag: a single default font is used instead of the associated default-font set; preserved verbatim
     std::vector<RtfColorEntry> colors;
     std::vector<RtfFontEntry> fonts;
     std::vector<std::variant<RtfParagraph, RtfTableRowEntry, RtfImage>> elements;

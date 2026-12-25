@@ -250,6 +250,13 @@ private slots:
 
     // Unit conversions — RTF spec: \li/\fi/\ri/\sb/\sa/\tx are twips (20/pt)
     void TwipsUnitsImportMargins();
+    void TwipsUnitsFirstLineIndentRoundtrip();
+    void PaginationFlagsParseAndReset();
+    void PaginationFlagsRoundtrip();
+    void ParagraphDirectionParseAndReset();
+    void CharDirectionParse();
+    void DirectionRoundtrip();
+    void FbidisRoundtrip();
     void TwipsUnitsImportTabStop();
     void TwipsUnitsImportCellPadding();
     void TwipsUnitsExportMargins();
@@ -1390,10 +1397,89 @@ void TestSemanticComparison::TwipsUnitsImportMargins() {
     QVERIFY(block.isValid());
     QTextBlockFormat fmt = block.blockFormat();
     QCOMPARE(static_cast<double>(fmt.leftMargin()), 36.0);
-    QCOMPARE(static_cast<int>(fmt.indent()), 18);
+    QCOMPARE(static_cast<double>(fmt.textIndent()), 18.0);
     QCOMPARE(static_cast<double>(fmt.rightMargin()), 12.0);
     QCOMPARE(static_cast<double>(fmt.topMargin()), 6.0);
     QCOMPARE(static_cast<double>(fmt.bottomMargin()), 3.0);
+}
+
+void TestSemanticComparison::TwipsUnitsFirstLineIndentRoundtrip() {
+    Rte::RichTextEdit editor;
+    editor.Load(R"({\rtf1\ansi\deff0\fi-283 Text\par})", Rte::FormatMode::Rtf);
+    QTextBlock block = FindTextBlock(editor.document(), "Text");
+    QVERIFY(block.isValid());
+    QCOMPARE(static_cast<double>(block.blockFormat().textIndent()), -14.15);
+    RtfDocument doc = RtfParser{}.Parse(editor.Save(Rte::FormatMode::Rtf));
+    const RtfParagraph& para = std::get<RtfParagraph>(doc.elements.front());
+    QCOMPARE(para.format.firstLineIndent, -283);
+}
+
+void TestSemanticComparison::PaginationFlagsParseAndReset() {
+    RtfDocument doc = RtfParser{}.Parse(
+        R"({\rtf1\ansi\deff0\keep\keepn\nowidctlpar\noline A\par \pard B\par})");
+    const RtfParagraph& first = std::get<RtfParagraph>(doc.elements[0]);
+    QVERIFY(first.format.keep);
+    QVERIFY(first.format.keepNext);
+    QVERIFY(first.format.noWidCtlPar);
+    QVERIFY(first.format.noLine);
+    const RtfParagraph& second = std::get<RtfParagraph>(doc.elements[1]);
+    QVERIFY(!second.format.keep);
+    QVERIFY(!second.format.keepNext);
+    QVERIFY(!second.format.noWidCtlPar);
+    QVERIFY(!second.format.noLine);
+}
+
+void TestSemanticComparison::PaginationFlagsRoundtrip() {
+    Rte::RichTextEdit editor;
+    editor.Load(R"({\rtf1\ansi\deff0\keepn A\par \pard B\par})", Rte::FormatMode::Rtf);
+    RtfDocument doc = RtfParser{}.Parse(editor.Save(Rte::FormatMode::Rtf));
+    const RtfParagraph& first = std::get<RtfParagraph>(doc.elements[0]);
+    QVERIFY(first.format.keepNext);
+    const RtfParagraph& second = std::get<RtfParagraph>(doc.elements[1]);
+    QVERIFY(!second.format.keepNext);
+}
+
+void TestSemanticComparison::ParagraphDirectionParseAndReset() {
+    RtfDocument doc = RtfParser{}.Parse(
+        R"({\rtf1\ansi\deff0\rtlpar A\par \pard\ltrpar B\par C\par})");
+    const RtfParagraph& first = std::get<RtfParagraph>(doc.elements[0]);
+    QCOMPARE(first.format.layoutDirection, Qt::RightToLeft);
+    const RtfParagraph& second = std::get<RtfParagraph>(doc.elements[1]);
+    QCOMPARE(second.format.layoutDirection, Qt::LeftToRight);
+    const RtfParagraph& third = std::get<RtfParagraph>(doc.elements[2]);
+    QCOMPARE(third.format.layoutDirection, Qt::LeftToRight);
+}
+
+void TestSemanticComparison::CharDirectionParse() {
+    RtfDocument doc = RtfParser{}.Parse(
+        R"({\rtf1\ansi\deff0 A\rtlch B\ltrch C\par})");
+    const RtfParagraph& para = std::get<RtfParagraph>(doc.elements[0]);
+    QCOMPARE(para.runs.size(), 3u);
+    QCOMPARE(para.runs[0].format.layoutDirection, Qt::LeftToRight);
+    QCOMPARE(para.runs[1].format.layoutDirection, Qt::RightToLeft);
+    QCOMPARE(para.runs[2].format.layoutDirection, Qt::LeftToRight);
+}
+
+void TestSemanticComparison::DirectionRoundtrip() {
+    Rte::RichTextEdit editor;
+    editor.Load(R"({\rtf1\ansi\deff0\rtlpar A\rtlch B\ltrch C\par \pard D\par})",
+                Rte::FormatMode::Rtf);
+    RtfDocument doc = RtfParser{}.Parse(editor.Save(Rte::FormatMode::Rtf));
+    const RtfParagraph& first = std::get<RtfParagraph>(doc.elements[0]);
+    QCOMPARE(first.format.layoutDirection, Qt::RightToLeft);
+    QCOMPARE(first.runs.size(), 3u);
+    QCOMPARE(first.runs[0].format.layoutDirection, Qt::LeftToRight);
+    QCOMPARE(first.runs[1].format.layoutDirection, Qt::RightToLeft);
+    QCOMPARE(first.runs[2].format.layoutDirection, Qt::LeftToRight);
+    const RtfParagraph& second = std::get<RtfParagraph>(doc.elements[1]);
+    QCOMPARE(second.format.layoutDirection, Qt::LeftToRight);
+}
+
+void TestSemanticComparison::FbidisRoundtrip() {
+    Rte::RichTextEdit editor;
+    editor.Load(R"({\rtf1\fbidis\ansi\deff0 Text\par})", Rte::FormatMode::Rtf);
+    RtfDocument doc = RtfParser{}.Parse(editor.Save(Rte::FormatMode::Rtf));
+    QVERIFY(doc.firstBidi);
 }
 
 void TestSemanticComparison::TwipsUnitsImportTabStop() {

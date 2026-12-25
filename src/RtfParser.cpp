@@ -103,6 +103,27 @@ void RtfParser::Dispatch(const RtfControl& ctrl, int arg) {
         }
         break;
     }
+    case RtfControl::Action::SetParaFlag: {
+        const bool on = (arg >= 0) ? (arg != 0) : true;
+        switch (ctrl.value.paraFlag) {
+        case RtfControl::ParaFlag::Keep: _scopes.para.keep = on; break;
+        case RtfControl::ParaFlag::KeepNext: _scopes.para.keepNext = on; break;
+        case RtfControl::ParaFlag::NoWidCtlPar: _scopes.para.noWidCtlPar = on; break;
+        case RtfControl::ParaFlag::NoLine: _scopes.para.noLine = on; break;
+        case RtfControl::ParaFlag::COUNT:
+        default: break;
+        }
+        break;
+    }
+    case RtfControl::Action::SetParaDirection: {
+        _scopes.para.layoutDirection = static_cast<Qt::LayoutDirection>(ctrl.value.raw);
+        break;
+    }
+    case RtfControl::Action::SetCharDirection: {
+        FinalizeRun();
+        _scopes.format.layoutDirection = static_cast<Qt::LayoutDirection>(ctrl.value.raw);
+        break;
+    }
     case RtfControl::Action::SetAlignment: {
         _scopes.para.alignment = static_cast<Qt::Alignment>(ctrl.value.raw);
         break;
@@ -167,6 +188,10 @@ void RtfParser::Dispatch(const RtfControl& ctrl, int arg) {
         }
         if (strcmp(ctrl.keyword, "ansicpg") == 0) {
             if (arg >= 0) _doc.codePage = arg;
+            return;
+        }
+        if (strcmp(ctrl.keyword, "fbidis") == 0) {
+            _doc.firstBidi = true;
             return;
         }
         break;

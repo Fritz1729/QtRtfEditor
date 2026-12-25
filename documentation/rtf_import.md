@@ -54,6 +54,7 @@ ImportRtf()
 | `underlineStyle` | `setUnderlineStyle(...)` | Map via `QtUlStyleFor()`; Double/Thick stored in `UserPropUlStyle` |
 | `capitalization` | `setFontCapitalization(...)` | AllCaps / SmallCaps |
 | `kerning` | `setFontKerning(true)` | |
+| `layoutDirection` | `setLayoutDirection(...)` | RTL emitted as `\rtlch` on export; LTR is default and omitted |
 | `expnd` | `setFontLetterSpacing(...)` | Percentage-based expansion |
 | `superscript` | `setVerticalAlignment(AlignSuperScript)` | |
 | `subscript` | `setVerticalAlignment(AlignSubScript)` | |
@@ -74,12 +75,14 @@ ImportRtf()
 |-------------|--------|-------|
 | `alignment` | `setAlignment(...)` | `Qt::Alignment` stored directly |
 | `leftIndent` | `setLeftMargin(indent / 20.0)` | Twips to points |
-| `firstLineIndent` | `setIndent(indent / 20.0)` | Twips to points |
+| `firstLineIndent` | `setTextIndent(indent / 20.0)` | Twips to points (`setIndent` takes indentWidth multiples, not points) |
 | `rightIndent` | `setRightMargin(indent / 20.0)` | Twips to points |
 | `spaceBefore` | `setTopMargin(val / 20.0)` | Twips to points |
 | `spaceAfter` | `setBottomMargin(val / 20.0)` | Twips to points |
 | `lineHeight` | `setLineHeight(val / 20.0, FixedHeight)` | Twips to points |
 | `slMult` | `setProperty(UserPropSlMult, N)` | Stored as block user property for roundtrip |
+| `keep` / `keepNext` / `noWidCtlPar` / `noLine` | `setProperty(UserPropParaPaginationFlags, bitmask)` | Pagination flags, stored as block user property for roundtrip (not rendered) |
+| `layoutDirection` | `setLayoutDirection(...)` | RTL emitted as `\rtlpar` on export; LTR is default and omitted |
 | `tabStops` | `setTabPositions(...)` | Center/Right preserved; Decimal mapped to Left (lossy) |
 
 ## List Handling

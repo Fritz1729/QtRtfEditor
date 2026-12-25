@@ -208,6 +208,9 @@ RtfRunFormat BlockExportContext::CharFormatToRtfRunFormat(const QTextCharFormat&
     cur.underlineStyle = EffectiveUnderlineStyle(charFmt);
     cur.capitalization = charFmt.fontCapitalization();
     cur.kerning = charFmt.fontKerning();
+    // Qt reports an unset layout direction as a sentinel value, not LTR.
+    cur.layoutDirection = (charFmt.layoutDirection() == Qt::RightToLeft)
+        ? Qt::RightToLeft : Qt::LeftToRight;
     cur.protected_ = charFmt.property(UserPropProtect).toBool();
     cur.upOffset = charFmt.property(UserPropUpOffset).toInt();
     cur.dnOffset = charFmt.property(UserPropDnOffset).toInt();
@@ -248,6 +251,9 @@ void BlockExportContext::EmitFormatDelta(const RtfRunFormat& cur, RtfRunFormat& 
     if (cur.capitalization != QFont::MixedCase && cur.capitalization != lastEmitted.capitalization) {
         if (cur.capitalization == QFont::AllUppercase) out << "\\caps ";
         if (cur.capitalization == QFont::SmallCaps) out << "\\scaps ";
+    }
+    if (cur.layoutDirection != lastEmitted.layoutDirection) {
+        out << (cur.layoutDirection == Qt::RightToLeft ? "\\rtlch " : "\\ltrch ");
     }
 
     lastEmitted = cur;

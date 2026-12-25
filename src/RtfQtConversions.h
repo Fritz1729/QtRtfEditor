@@ -26,6 +26,11 @@ constexpr int UserPropBlockPntextRtf = 1010;
 constexpr int UserPropUlStyle = 1011;
 constexpr int UserPropUlColorIndex = 1012;
 constexpr int UserPropSlMult = 1013;
+constexpr int UserPropParaPaginationFlags = 1016;
+constexpr int ParaPaginationKeep = 1 << 0;
+constexpr int ParaPaginationKeepNext = 1 << 1;
+constexpr int ParaPaginationNoWidCtlPar = 1 << 2;
+constexpr int ParaPaginationNoLine = 1 << 3;
 constexpr int UserPropBlockPntextFontFamily = 1014;
 constexpr int UserPropCellShading = 1015;
 // Full character format in effect when the \pntext group opens (QTextCharFormat).
@@ -34,6 +39,7 @@ constexpr const char* UserPropMetaDefaultLangId = "rtf_meta_defaultLangId";
 constexpr const char* UserPropMetaViewKind = "rtf_meta_viewKind";
 constexpr const char* UserPropMetaUcByteCount = "rtf_meta_ucByteCount";
 constexpr const char* UserPropMetaDefaultTabStopTwips = "rtf_meta_defaultTabStopTwips";
+constexpr const char* UserPropMetaFbidis = "rtf_meta_fbidis";
 
 // QByteArray <-> std::vector<uint8_t> conversion helpers (for RtfImage::data)
 inline std::vector<uint8_t> ByteArrayToVector(const QByteArray& ba) {

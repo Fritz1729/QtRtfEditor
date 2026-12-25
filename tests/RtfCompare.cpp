@@ -202,6 +202,8 @@ static bool CompareFormatSemantic(const RtfRunFormat& fmtA, const RtfRunFormat& 
     if (ReportMemberDiff(loc, "langId", fmtA, fmtB, &RtfRunFormat::langId, reason)) return false;
     if (ReportMemberDiff(loc, "protected", fmtA, fmtB, &RtfRunFormat::protected_, reason)) return false;
     if (ReportMemberDiff(loc, "isAnchor", fmtA, fmtB, &RtfRunFormat::isAnchor, reason)) return false;
+    if (ReportIntDiff(loc, "layoutDirection", static_cast<int>(fmtA.layoutDirection),
+                                   static_cast<int>(fmtB.layoutDirection), reason)) return false;
     if (fmtA.anchorHref != fmtB.anchorHref) {
         reason = loc + " anchorHref: '" + fmtA.anchorHref + "' vs '" + fmtB.anchorHref + "'";
         return false;
@@ -271,6 +273,8 @@ static RtfCompareResult DoCompareDocuments(const RtfDocument& a, const RtfDocume
     if (ReportIntDiff("Document", "viewKind", a.viewKind, b.viewKind, reason))
         return RtfCompareResult::StructuralDiff;
     if (ReportIntDiff("Document", "ucByteCount", a.ucByteCount, b.ucByteCount, reason))
+        return RtfCompareResult::StructuralDiff;
+    if (ReportIntDiff("Document", "firstBidi", a.firstBidi ? 1 : 0, b.firstBidi ? 1 : 0, reason))
         return RtfCompareResult::StructuralDiff;
     if (ReportIntDiff("Document", "defaultFontIndex", a.defaultFontIndex, b.defaultFontIndex, reason))
         return RtfCompareResult::StructuralDiff;
@@ -479,6 +483,17 @@ static RtfCompareResult DoCompareDocuments(const RtfDocument& a, const RtfDocume
                                   paraA.format.lineHeight, paraB.format.lineHeight, reason)) return RtfCompareResult::StructuralDiff;
                 if (CompareField(paraIdx, SIZE_MAX, "slMult",
                                    paraA.format.slMult, paraB.format.slMult, reason)) return RtfCompareResult::StructuralDiff;
+                if (CompareField(paraIdx, SIZE_MAX, "keep",
+                                   paraA.format.keep, paraB.format.keep, reason)) return RtfCompareResult::StructuralDiff;
+                if (CompareField(paraIdx, SIZE_MAX, "keepNext",
+                                   paraA.format.keepNext, paraB.format.keepNext, reason)) return RtfCompareResult::StructuralDiff;
+                if (CompareField(paraIdx, SIZE_MAX, "noWidCtlPar",
+                                   paraA.format.noWidCtlPar, paraB.format.noWidCtlPar, reason)) return RtfCompareResult::StructuralDiff;
+                if (CompareField(paraIdx, SIZE_MAX, "noLine",
+                                   paraA.format.noLine, paraB.format.noLine, reason)) return RtfCompareResult::StructuralDiff;
+                if (CompareField(paraIdx, SIZE_MAX, "layoutDirection",
+                                   static_cast<int>(paraA.format.layoutDirection),
+                                   static_cast<int>(paraB.format.layoutDirection), reason)) return RtfCompareResult::StructuralDiff;
                 if (CompareField(paraIdx, SIZE_MAX, "listId",
                                   paraA.listId, paraB.listId, reason)) return RtfCompareResult::StructuralDiff;
                 if (CompareField(paraIdx, SIZE_MAX, "listLevel",

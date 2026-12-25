@@ -138,6 +138,7 @@ QTextCharFormat BuildCharFormat(const RtfRunFormat& fmt, const RtfDocument& doc,
         charFmt.setAnchor(true);
         charFmt.setAnchorHref(QString::fromStdString(fmt.anchorHref));
     }
+    charFmt.setLayoutDirection(fmt.layoutDirection);
 
     return charFmt;
 }
@@ -159,10 +160,11 @@ void BuildParagraph(QTextCursor& cursor, const RtfParagraph& para,
                           int& prevListId, bool& inList, QTextList*& currentList) {
     QTextBlockFormat blockFmt;
     blockFmt.setAlignment(para.format.alignment);
+    blockFmt.setLayoutDirection(para.format.layoutDirection);
     if (para.format.leftIndent != 0)
         blockFmt.setLeftMargin(TwipsToPoints(para.format.leftIndent));
     if (para.format.firstLineIndent != 0)
-        blockFmt.setIndent(static_cast<int>(TwipsToPoints(para.format.firstLineIndent)));
+        blockFmt.setTextIndent(TwipsToPoints(para.format.firstLineIndent));
     if (para.format.rightIndent != 0)
         blockFmt.setRightMargin(TwipsToPoints(para.format.rightIndent));
     if (para.format.spaceBefore != 0)
@@ -234,6 +236,14 @@ void BuildParagraph(QTextCursor& cursor, const RtfParagraph& para,
     }
     if (para.format.slMult != 1) {
         curFmt.setProperty(UserPropSlMult, para.format.slMult);
+    }
+    int paginationFlags = 0;
+    if (para.format.keep) paginationFlags |= ParaPaginationKeep;
+    if (para.format.keepNext) paginationFlags |= ParaPaginationKeepNext;
+    if (para.format.noWidCtlPar) paginationFlags |= ParaPaginationNoWidCtlPar;
+    if (para.format.noLine) paginationFlags |= ParaPaginationNoLine;
+    if (paginationFlags != 0) {
+        curFmt.setProperty(UserPropParaPaginationFlags, paginationFlags);
     }
     cursor.setBlockFormat(curFmt);
     prevListId = para.listId;
@@ -474,6 +484,8 @@ void ImportRtf(QTextDocument* document, const std::string& rtf, int codePage) {
         document->setProperty(UserPropMetaUcByteCount, doc.ucByteCount);
     if (doc.defaultTabStopTwips != kDefaultTabStopTwips)
         document->setProperty(UserPropMetaDefaultTabStopTwips, doc.defaultTabStopTwips);
+    if (doc.firstBidi)
+        document->setProperty(UserPropMetaFbidis, true);
 }
 
 } // namespace Rte

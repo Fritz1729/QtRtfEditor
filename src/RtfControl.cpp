@@ -12,6 +12,7 @@ using Action = RtfControl::Action;
 using CharProp = RtfControl::CharProp;
 using CharSetProp = RtfControl::CharSetProp;
 using ParaProp = RtfControl::ParaProp;
+using ParaFlag = RtfControl::ParaFlag;
 using TableCtrlWord = RtfControl::TableCtrlWord;
 
 #define DATA(keyword, action, prop) \
@@ -68,6 +69,14 @@ constexpr RtfControl rtfControlTableEntries[] = {
     DATA("sa",       Action::SetParaProp,      ParaProp::SpaceAfter),
     DATA("sl",       Action::SetParaProp,      ParaProp::LineHeight),
     DATA("slmult",   Action::SetParaProp,      ParaProp::SlMult),
+    DATA("keep",     Action::SetParaFlag,      ParaFlag::Keep),
+    DATA("keep0",    Action::SetParaFlag,      ParaFlag::Keep),
+    DATA("keepn",    Action::SetParaFlag,      ParaFlag::KeepNext),
+    DATA("keepn0",   Action::SetParaFlag,      ParaFlag::KeepNext),
+    DATA("nowidctlpar", Action::SetParaFlag,   ParaFlag::NoWidCtlPar),
+    DATA("nowidctlpar0", Action::SetParaFlag,  ParaFlag::NoWidCtlPar),
+    DATA("noline",   Action::SetParaFlag,      ParaFlag::NoLine),
+    DATA("noline0",  Action::SetParaFlag,      ParaFlag::NoLine),
     // \deftabN: group-persistent per RTF 1.5/1.9.1 spec (pushed/popped with groups).
     DATA("deftab",   Action::GroupPersistent,  0),
 
@@ -76,6 +85,12 @@ constexpr RtfControl rtfControlTableEntries[] = {
     DATA("qj",       Action::SetAlignment,     Qt::AlignJustify),
     DATA("qc",       Action::SetAlignment,     Qt::AlignHCenter),
     DATA("qr",       Action::SetAlignment,     Qt::AlignRight),
+
+    // Layout direction (Qt::LayoutDirection values stored directly in raw)
+    DATA("rtlpar",   Action::SetParaDirection, Qt::RightToLeft),
+    DATA("ltrpar",   Action::SetParaDirection, Qt::LeftToRight),
+    DATA("rtlch",    Action::SetCharDirection, Qt::RightToLeft),
+    DATA("ltrch",    Action::SetCharDirection, Qt::LeftToRight),
 
     // Tab stop alignment (Qt::Alignment values stored directly in raw)
     DATA("tqc",       Action::SetTabAlign,      Qt::AlignHCenter),
@@ -135,6 +150,7 @@ constexpr RtfControl rtfControlTableEntries[] = {
     DATA("deflang",  Action::HeaderMetadata,   0),
     DATA("viewkind", Action::HeaderMetadata,   0),
     DATA("ansicpg",  Action::HeaderMetadata,   0),
+    DATA("fbidis",   Action::HeaderMetadata,   0),
 
     // Table controls
     DATA("colortbl", Action::TableControl,     0),

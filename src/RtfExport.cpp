@@ -126,6 +126,9 @@ string ExportRtf(const QTextDocument& document) {
         int ucVal = ucVar.toInt();
         out << "\\uc" << ucVal;
     }
+    if (document.property(UserPropMetaFbidis).toBool()) {
+        out << "\\fbidis ";
+    }
 
     // Content export — iterate root frame to handle tables and paragraphs
     // Carry over persistent RTF format state (font, color, bgColor) across blocks.
