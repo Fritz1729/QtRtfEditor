@@ -147,12 +147,13 @@ void EmitParaFormatting(ostringstream& out, const QTextBlockFormat& blockFmt) {
     EmitTwipsTag(out, blockFmt.bottomMargin(), "sa");
     int lhType = blockFmt.lineHeightType();
     if (lhType == QTextBlockFormat::FixedHeight) {
-        double lhVal = blockFmt.lineHeight();
-        int lhTwips = PointsToTwips(lhVal);
-        if (lhTwips > 0) {
-            int slMult = blockFmt.property(UserPropSlMult).toInt();
-            if (slMult <= 0) slMult = 1;
-            out << "\\sl" << lhTwips;
+        const int slTwips = blockFmt.hasProperty(UserPropSlTwips)
+            ? blockFmt.property(UserPropSlTwips).toInt()
+            : PointsToTwips(blockFmt.lineHeight());
+        if (slTwips != 0) {
+            const int slMult = blockFmt.hasProperty(UserPropSlMult)
+                ? blockFmt.property(UserPropSlMult).toInt() : 1;
+            out << "\\sl" << slTwips;
             out << "\\slmult" << slMult;
         }
     }
@@ -191,7 +192,13 @@ bool NeedsParaReset(const QTextBlockFormat& last, const QTextBlockFormat& blockF
         blockFmt.lineHeightType() != last.lineHeightType() ||
         blockFmt.lineHeight() != last.lineHeight() ||
         blockFmt.property(UserPropParaPaginationFlags).toInt() !=
-            last.property(UserPropParaPaginationFlags).toInt();
+            last.property(UserPropParaPaginationFlags).toInt() ||
+        blockFmt.property(UserPropSlTwips).toInt() !=
+            last.property(UserPropSlTwips).toInt() ||
+        blockFmt.hasProperty(UserPropSlMult) != last.hasProperty(UserPropSlMult) ||
+        (blockFmt.hasProperty(UserPropSlMult) &&
+            blockFmt.property(UserPropSlMult).toInt() !=
+                last.property(UserPropSlMult).toInt());
 }
 
 void EmitParaFormattingIfNeeded(ostringstream& out, const QTextBlockFormat& blockFmt,

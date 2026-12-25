@@ -26,6 +26,7 @@ constexpr int UserPropBlockPntextRtf = 1010;
 constexpr int UserPropUlStyle = 1011;
 constexpr int UserPropUlColorIndex = 1012;
 constexpr int UserPropSlMult = 1013;
+constexpr int UserPropSlTwips = 1017;
 constexpr int UserPropParaPaginationFlags = 1016;
 constexpr int ParaPaginationKeep = 1 << 0;
 constexpr int ParaPaginationKeepNext = 1 << 1;

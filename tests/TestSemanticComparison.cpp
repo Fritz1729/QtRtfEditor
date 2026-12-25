@@ -258,6 +258,9 @@ private slots:
     // Unit conversions — RTF spec: \li/\fi/\ri/\sb/\sa/\tx are twips (20/pt)
     void TwipsUnitsImportMargins();
     void TwipsUnitsFirstLineIndentRoundtrip();
+    void NegativeLineHeightRoundtrip();
+    void PositiveLineHeightSlMult0Roundtrip();
+    void ConsecutiveNegativePositiveLineHeight();
     void PaginationFlagsParseAndReset();
     void PaginationFlagsRoundtrip();
     void ParagraphDirectionParseAndReset();
@@ -1459,6 +1462,49 @@ void TestSemanticComparison::TwipsUnitsFirstLineIndentRoundtrip() {
     RtfDocument doc = RtfParser{}.Parse(editor.Save(Rte::FormatMode::Rtf));
     const RtfParagraph& para = std::get<RtfParagraph>(doc.elements.front());
     QCOMPARE(para.format.firstLineIndent, -283);
+}
+
+void TestSemanticComparison::NegativeLineHeightRoundtrip() {
+    // Negative \sl means "exactly" the absolute value (RTF spec); the sign
+    // and \slmult0 must survive the roundtrip.
+    Rte::RichTextEdit editor;
+    editor.Load(R"({\rtf1\ansi\deff0\sl-312\slmult0 Text\par})", Rte::FormatMode::Rtf);
+    QTextBlock block = FindTextBlock(editor.document(), "Text");
+    QVERIFY(block.isValid());
+    QCOMPARE(block.blockFormat().lineHeightType(), QTextBlockFormat::FixedHeight);
+    QCOMPARE(static_cast<double>(block.blockFormat().lineHeight()), 15.6);
+    RtfDocument doc = RtfParser{}.Parse(editor.Save(Rte::FormatMode::Rtf));
+    const RtfParagraph& para = std::get<RtfParagraph>(doc.elements.front());
+    QCOMPARE(para.format.lineHeight, -312);
+    QCOMPARE(para.format.slMult, 0);
+}
+
+void TestSemanticComparison::PositiveLineHeightSlMult0Roundtrip() {
+    // Explicit \slmult0 must not be clamped to 1 on export.
+    Rte::RichTextEdit editor;
+    editor.Load(R"({\rtf1\ansi\deff0\sl180\slmult0 Text\par})", Rte::FormatMode::Rtf);
+    QTextBlock block = FindTextBlock(editor.document(), "Text");
+    QVERIFY(block.isValid());
+    QCOMPARE(block.blockFormat().lineHeightType(), QTextBlockFormat::FixedHeight);
+    QCOMPARE(static_cast<double>(block.blockFormat().lineHeight()), 9.0);
+    RtfDocument doc = RtfParser{}.Parse(editor.Save(Rte::FormatMode::Rtf));
+    const RtfParagraph& para = std::get<RtfParagraph>(doc.elements.front());
+    QCOMPARE(para.format.lineHeight, 180);
+    QCOMPARE(para.format.slMult, 0);
+}
+
+void TestSemanticComparison::ConsecutiveNegativePositiveLineHeight() {
+    // Sign change between paragraphs must be re-emitted, not inherited.
+    Rte::RichTextEdit editor;
+    editor.Load(R"({\rtf1\ansi\deff0\sl-312\slmult0 A\par\sl312\slmult0 B\par})", Rte::FormatMode::Rtf);
+    RtfDocument doc = RtfParser{}.Parse(editor.Save(Rte::FormatMode::Rtf));
+    QCOMPARE(doc.elements.size(), 2u);
+    const RtfParagraph& first = std::get<RtfParagraph>(doc.elements[0]);
+    const RtfParagraph& second = std::get<RtfParagraph>(doc.elements[1]);
+    QCOMPARE(first.format.lineHeight, -312);
+    QCOMPARE(first.format.slMult, 0);
+    QCOMPARE(second.format.lineHeight, 312);
+    QCOMPARE(second.format.slMult, 0);
 }
 
 void TestSemanticComparison::PaginationFlagsParseAndReset() {

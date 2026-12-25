@@ -171,9 +171,12 @@ void BuildParagraph(QTextCursor& cursor, const RtfParagraph& para,
         blockFmt.setTopMargin(TwipsToPoints(para.format.spaceBefore));
     if (para.format.spaceAfter != 0)
         blockFmt.setBottomMargin(TwipsToPoints(para.format.spaceAfter));
-    if (para.format.lineHeight > 0) {
-        blockFmt.setLineHeight(TwipsToPoints(para.format.lineHeight),
-                                QTextBlockFormat::FixedHeight);
+    if (para.format.lineHeight != 0) {
+        // Negative \sl means "exactly" the absolute value; FixedHeight
+        // stores only the magnitude, so the sign is kept in UserPropSlTwips.
+        const int absTwips = para.format.lineHeight < 0 ? -para.format.lineHeight
+                                                        : para.format.lineHeight;
+        blockFmt.setLineHeight(TwipsToPoints(absTwips), QTextBlockFormat::FixedHeight);
     }
     if (!para.format.tabStops.empty()) {
         QList<QTextOption::Tab> tabs;
@@ -236,6 +239,9 @@ void BuildParagraph(QTextCursor& cursor, const RtfParagraph& para,
     }
     if (para.format.slMult != 1) {
         curFmt.setProperty(UserPropSlMult, para.format.slMult);
+    }
+    if (para.format.lineHeight != 0) {
+        curFmt.setProperty(UserPropSlTwips, para.format.lineHeight);
     }
     int paginationFlags = 0;
     if (para.format.keep) paginationFlags |= ParaPaginationKeep;
