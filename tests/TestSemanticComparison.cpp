@@ -277,6 +277,8 @@ private slots:
     void ParaBorderRightSpacingRoundtrip();
     void DifferentParaBorder();
     void DifferentParaBorderWidth();
+    void DifferentParaBorderColor();
+    void SemanticParaBorderColor();
     void ParaBorderBoxParse();
     void ParaBorderBoxRoundtrip();
     void ParaBorderExoticStyleParse();
@@ -292,6 +294,7 @@ private slots:
     void ParaShadingPatternRoundtrip();
     void DifferentParaShading();
     void DifferentParaShadingColor();
+    void SemanticParaShadingColor();
     void TabLeaderDotsParse();
     void TabLeaderOtherParse();
     void TabLeaderRoundtrip();
@@ -1736,6 +1739,20 @@ void TestSemanticComparison::DifferentParaBorderWidth() {
     AssertRtfDifferent(rtfA, rtfB);
 }
 
+void TestSemanticComparison::DifferentParaBorderColor() {
+    // Same border-color index, different effective colors
+    std::string rtfA = R"({\rtf1\ansi\deff0{\colortbl ;\red255\green0\blue0;}\brdrb\brdrdb\brdrw20\brdrcf1 Text\par})";
+    std::string rtfB = R"({\rtf1\ansi\deff0{\colortbl ;\red0\green0\blue255;}\brdrb\brdrdb\brdrw20\brdrcf1 Text\par})";
+    AssertRtfDifferent(rtfA, rtfB);
+}
+
+void TestSemanticComparison::SemanticParaBorderColor() {
+    // Same effective border color at different color-table indices
+    std::string rtfA = R"({\rtf1\ansi\deff0{\colortbl ;\red255\green0\blue0;}\brdrb\brdrdb\brdrw20\brdrcf1 Text\par})";
+    std::string rtfB = R"({\rtf1\ansi\deff0{\colortbl ;\red0\green0\blue255;\red255\green0\blue0;}\brdrb\brdrdb\brdrw20\brdrcf2 Text\par})";
+    AssertRtfIdentical(rtfA, rtfB);
+}
+
 void TestSemanticComparison::ParaBorderBoxParse() {
     RtfDocument doc = RtfParser{}.Parse(
         R"({\rtf1\ansi\deff0\box\brdrs\brdrw10\brdrcf1 Text\par})");
@@ -1853,9 +1870,17 @@ void TestSemanticComparison::DifferentParaShading() {
 }
 
 void TestSemanticComparison::DifferentParaShadingColor() {
-    std::string rtfA = R"({\rtf1\ansi\deff0\cfpat4\cbpat4\shading10000 Text\par})";
-    std::string rtfB = R"({\rtf1\ansi\deff0\cfpat5\cbpat4\shading10000 Text\par})";
+    // Same fill-color index, different effective colors
+    std::string rtfA = R"({\rtf1\ansi\deff0{\colortbl ;\red255\green0\blue0;}\cfpat1\cbpat1\shading10000 Text\par})";
+    std::string rtfB = R"({\rtf1\ansi\deff0{\colortbl ;\red0\green0\blue255;}\cfpat1\cbpat1\shading10000 Text\par})";
     AssertRtfDifferent(rtfA, rtfB);
+}
+
+void TestSemanticComparison::SemanticParaShadingColor() {
+    // Same effective fill/back colors at different color-table indices
+    std::string rtfA = R"({\rtf1\ansi\deff0{\colortbl ;\red255\green0\blue0;}\cfpat1\cbpat1\shading10000 Text\par})";
+    std::string rtfB = R"({\rtf1\ansi\deff0{\colortbl ;\red0\green0\blue255;\red255\green0\blue0;}\cfpat2\cbpat2\shading10000 Text\par})";
+    AssertRtfIdentical(rtfA, rtfB);
 }
 
 void TestSemanticComparison::TabLeaderDotsParse() {

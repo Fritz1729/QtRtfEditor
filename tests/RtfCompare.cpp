@@ -498,10 +498,12 @@ static RtfCompareResult DoCompareDocuments(const RtfDocument& a, const RtfDocume
                                    paraA.format.borderBetween, paraB.format.borderBetween, reason)) return RtfCompareResult::StructuralDiff;
                 if (CompareField(paraIdx, SIZE_MAX, "shading",
                                    paraA.format.shading, paraB.format.shading, reason)) return RtfCompareResult::StructuralDiff;
-                if (CompareField(paraIdx, SIZE_MAX, "fillColorIndex",
-                                   paraA.format.fillColorIndex, paraB.format.fillColorIndex, reason)) return RtfCompareResult::StructuralDiff;
-                if (CompareField(paraIdx, SIZE_MAX, "backColorIndex",
-                                   paraA.format.backColorIndex, paraB.format.backColorIndex, reason)) return RtfCompareResult::StructuralDiff;
+                // Always resolve — equal indices may point at different colors
+                // in different color tables
+                if (ReportResolvedColorDiff("Paragraph " + std::to_string(paraIdx), "fillColorIndex",
+                        paraA.format.fillColorIndex, paraB.format.fillColorIndex, a, b, reason)) return RtfCompareResult::StructuralDiff;
+                if (ReportResolvedColorDiff("Paragraph " + std::to_string(paraIdx), "backColorIndex",
+                        paraA.format.backColorIndex, paraB.format.backColorIndex, a, b, reason)) return RtfCompareResult::StructuralDiff;
                 if (CompareField(paraIdx, SIZE_MAX, "shadingPattern",
                                    static_cast<int>(paraA.format.shadingPattern),
                                    static_cast<int>(paraB.format.shadingPattern), reason)) return RtfCompareResult::StructuralDiff;
@@ -515,8 +517,8 @@ static RtfCompareResult DoCompareDocuments(const RtfDocument& a, const RtfDocume
                                 static_cast<int>(paraB.format.borders[s].style), reason)) return RtfCompareResult::StructuralDiff;
                         if (ReportIntDiff(loc, "width", paraA.format.borders[s].width,
                                 paraB.format.borders[s].width, reason)) return RtfCompareResult::StructuralDiff;
-                        if (ReportIntDiff(loc, "colorIndex", paraA.format.borders[s].colorIndex,
-                                paraB.format.borders[s].colorIndex, reason)) return RtfCompareResult::StructuralDiff;
+                        if (ReportResolvedColorDiff(loc, "colorIndex", paraA.format.borders[s].colorIndex,
+                                paraB.format.borders[s].colorIndex, a, b, reason)) return RtfCompareResult::StructuralDiff;
                         if (ReportIntDiff(loc, "spacing", paraA.format.borders[s].spacing,
                                 paraB.format.borders[s].spacing, reason)) return RtfCompareResult::StructuralDiff;
                     }
