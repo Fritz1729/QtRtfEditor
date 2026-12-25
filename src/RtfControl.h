@@ -21,6 +21,7 @@ struct RtfControl {
         SetParaFlag,
         SetParaDirection,
         SetCharDirection,
+        ClearSuperSub,
         SetAlignment,
         SetUlStyle,
         SetCapitalization,

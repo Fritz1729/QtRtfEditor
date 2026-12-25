@@ -12,8 +12,9 @@ Character and paragraph formatting, Unicode, tables, and images are supported wi
 
 bold, italic, underline (solid, dotted, dashed, dash-dot, dash-dot-dot, thick),
 double underline (`\uldb` renders as solid but roundtrips correctly),
+word underline (`\ulw` renders as solid but roundtrips correctly),
 strikethrough, font family, font size, text color, background color,
-superscript/subscript, capitalization (all caps, small caps), character expansion
+superscript/subscript (`\nosupersub` clears both), capitalization (all caps, small caps), character expansion
 (`\expndN`, `\expndtwN`), kerning (`\kerning` / `\kerning0`)
 
 ### Paragraph Formatting

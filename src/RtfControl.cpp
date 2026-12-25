@@ -43,6 +43,7 @@ constexpr RtfControl rtfControlTableEntries[] = {
     DATA("kerning0",   Action::ToggleCharProp,   CharProp::Kerning),
     DATA("protect",    Action::ToggleCharProp,   CharProp::Protect),
     DATA("protect0",   Action::ToggleCharProp,   CharProp::Protect),
+    DATA("nosupersub", Action::ClearSuperSub,    0),
 
     // Character properties with numeric argument
     DATA("f",        Action::SetCharProp,      CharSetProp::FontIndex),
@@ -123,6 +124,7 @@ constexpr RtfControl rtfControlTableEntries[] = {
     DATA("uldashdd",   Action::SetUlStyle, RtfUnderlineStyle::DashDotDotLine),
     DATA("uldb",       Action::SetUlStyle, RtfUnderlineStyle::Double),
     DATA("ulth",       Action::SetUlStyle, RtfUnderlineStyle::Thick),
+    DATA("ulw",        Action::SetUlStyle, RtfUnderlineStyle::Word),
 
     // Capitalization (QFont::Capitalization values)
     DATA("caps",     Action::SetCapitalization, QFont::AllUppercase),

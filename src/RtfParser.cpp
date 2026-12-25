@@ -151,6 +151,12 @@ void RtfParser::Dispatch(const RtfControl& ctrl, int arg) {
         _scopes.format.layoutDirection = static_cast<Qt::LayoutDirection>(ctrl.value.raw);
         break;
     }
+    case RtfControl::Action::ClearSuperSub: {
+        FinalizeRun();
+        _scopes.format.superscript = false;
+        _scopes.format.subscript = false;
+        break;
+    }
     case RtfControl::Action::SetAlignment: {
         _scopes.para.alignment = static_cast<Qt::Alignment>(ctrl.value.raw);
         break;

@@ -18,6 +18,7 @@ const char* UnderlineStyleTag(RtfUnderlineStyle style) {
         case RtfUnderlineStyle::SpellCheck:     return "";
         case RtfUnderlineStyle::Double:         return "\\uldb";
         case RtfUnderlineStyle::Thick:          return "\\ulth";
+        case RtfUnderlineStyle::Word:           return "\\ulw";
         case RtfUnderlineStyle::COUNT:
         default: throw std::runtime_error("unknown RtfUnderlineStyle");
     }

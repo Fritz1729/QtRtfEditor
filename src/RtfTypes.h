@@ -16,7 +16,7 @@ namespace Rte {
 enum class RtfUnderlineStyle : int {
     NoUnderline = 0, Single = 1, Dash = 2, DotLine = 3, DashDotLine = 4,
     DashDotDotLine = 5, Wave = 6, SpellCheck = 7,
-    Double = 8, Thick = 9,
+    Double = 8, Thick = 9, Word = 10,
     COUNT
 };
 

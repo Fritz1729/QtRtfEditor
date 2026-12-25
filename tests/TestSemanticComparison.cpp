@@ -271,6 +271,10 @@ private slots:
     void CharDirectionParse();
     void DirectionRoundtrip();
     void FbidisRoundtrip();
+    void NoSuperSubClearsSuperAndSub();
+    void NoSuperSubRoundtrip();
+    void WordUnderlineParse();
+    void WordUnderlineRoundtrip();
     void TwipsUnitsImportTabStop();
     void TwipsUnitsImportCellPadding();
     void TwipsUnitsExportMargins();
@@ -1637,6 +1641,46 @@ void TestSemanticComparison::FbidisRoundtrip() {
     editor.Load(R"({\rtf1\fbidis\ansi\deff0 Text\par})", Rte::FormatMode::Rtf);
     RtfDocument doc = RtfParser{}.Parse(editor.Save(Rte::FormatMode::Rtf));
     QVERIFY(doc.firstBidi);
+}
+
+void TestSemanticComparison::NoSuperSubClearsSuperAndSub() {
+    RtfDocument doc = RtfParser{}.Parse(
+        R"({\rtf1\ansi\deff0\super *\nosupersub .\sub H\nosupersub I\par})");
+    const RtfParagraph& para = std::get<RtfParagraph>(doc.elements[0]);
+    QCOMPARE(para.runs.size(), 4u);
+    QVERIFY(para.runs[0].format.superscript);
+    QVERIFY(!para.runs[0].format.subscript);
+    QVERIFY(!para.runs[1].format.superscript);
+    QVERIFY(!para.runs[1].format.subscript);
+    QVERIFY(!para.runs[2].format.superscript);
+    QVERIFY(para.runs[2].format.subscript);
+    QVERIFY(!para.runs[3].format.superscript);
+    QVERIFY(!para.runs[3].format.subscript);
+}
+
+void TestSemanticComparison::NoSuperSubRoundtrip() {
+    std::string rtf = R"({\rtf1\ansi\deff0\super *\nosupersub .\par})";
+    Rte::RichTextEdit editor;
+    editor.Load(rtf, Rte::FormatMode::Rtf);
+    AssertRtfIdentical(rtf, editor.Save(Rte::FormatMode::Rtf));
+}
+
+void TestSemanticComparison::WordUnderlineParse() {
+    RtfDocument doc = RtfParser{}.Parse(
+        R"({\rtf1\ansi\deff0\ulw Word\ulnone plain\par})");
+    const RtfParagraph& para = std::get<RtfParagraph>(doc.elements[0]);
+    QCOMPARE(para.runs.size(), 2u);
+    QVERIFY(para.runs[0].format.underline);
+    QCOMPARE(para.runs[0].format.underlineStyle, RtfUnderlineStyle::Word);
+    QVERIFY(!para.runs[1].format.underline);
+    QCOMPARE(para.runs[1].format.underlineStyle, RtfUnderlineStyle::NoUnderline);
+}
+
+void TestSemanticComparison::WordUnderlineRoundtrip() {
+    std::string rtf = R"({\rtf1\ansi\deff0\ulw Word\ulnone plain\par})";
+    Rte::RichTextEdit editor;
+    editor.Load(rtf, Rte::FormatMode::Rtf);
+    AssertRtfIdentical(rtf, editor.Save(Rte::FormatMode::Rtf));
 }
 
 void TestSemanticComparison::TwipsUnitsImportTabStop() {
