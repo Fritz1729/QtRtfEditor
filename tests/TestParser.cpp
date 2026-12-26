@@ -73,6 +73,9 @@ private slots:
     void HyperlinkInternalBookmark();
     void HyperlinkWithBold();
     void NegativeFirstLineIndent();
+    void NegativeExpndParse();
+    void ExpndQuarterPointsNormalized();
+    void NegativeFontSizeRejected();
     void AsciiHelpersLocaleIndependent();
     void HexEscapeControlCharPresent();
     void ListnameQuotedStringSkipped();
@@ -495,6 +498,36 @@ void TestParser::NegativeFirstLineIndent() {
     RtfDocument doc = RtfParser{}.Parse(R"({\rtf1\ansi\deff0\fi-200 Text\par})");
     const RtfParagraph& para = OnlyParagraph(doc);
     QCOMPARE(para.format.firstLineIndent, -200);
+}
+
+void TestParser::NegativeExpndParse() {
+    RtfDocument doc = RtfParser{}.Parse(
+        R"({\rtf1\ansi\deff0\expndtw-4 ABC\expndtw0 DEF\expnd-3 GHI\par})");
+    const RtfParagraph& para = OnlyParagraph(doc);
+    QCOMPARE(para.runs.size(), 3u);
+    QCOMPARE(para.runs[0].format.expnd, -4);
+    QCOMPARE(para.runs[1].format.expnd, 0);
+    QCOMPARE(para.runs[2].format.expnd, -15);
+}
+
+void TestParser::ExpndQuarterPointsNormalized() {
+    // \expnd is in quarter-points, \expndtw in twips; the model stores
+    // twips, so \expnd6 and \expndtw30 describe the same spacing.
+    RtfDocument doc = RtfParser{}.Parse(
+        R"({\rtf1\ansi\deff0\expnd6 ABC\expndtw6 DEF\expndtw30 GHI\par})");
+    const RtfParagraph& para = OnlyParagraph(doc);
+    QCOMPARE(para.runs.size(), 3u);
+    QCOMPARE(para.runs[0].format.expnd, 30);
+    QCOMPARE(para.runs[1].format.expnd, 6);
+    QCOMPARE(para.runs[2].format.expnd, 30);
+}
+
+void TestParser::NegativeFontSizeRejected() {
+    RtfDocument doc = RtfParser{}.Parse(
+        R"({\rtf1\ansi\deff0\fs24 A\fs-1 B\par})");
+    const RtfParagraph& para = OnlyParagraph(doc);
+    QCOMPARE(para.runs.size(), 2u);
+    QCOMPARE(para.runs[1].format.fontSize, 24);
 }
 
 void TestParser::AsciiHelpersLocaleIndependent() {

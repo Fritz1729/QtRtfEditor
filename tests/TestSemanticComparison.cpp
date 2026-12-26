@@ -257,6 +257,8 @@ private slots:
     void NegativeLineHeightRoundtrip();
     void PositiveLineHeightSlMult0Roundtrip();
     void ConsecutiveNegativePositiveLineHeight();
+    void NegativeExpndRoundtrip();
+    void ExpndUnitRoundtrip();
     void PaginationFlagsRoundtrip();
     void DirectionRoundtrip();
     void FbidisRoundtrip();
@@ -1180,6 +1182,28 @@ void TestSemanticComparison::ConsecutiveNegativePositiveLineHeight() {
     QCOMPARE(first.format.slMult, 0);
     QCOMPARE(second.format.lineHeight, 312);
     QCOMPARE(second.format.slMult, 0);
+}
+
+void TestSemanticComparison::NegativeExpndRoundtrip() {
+    // Condensed (negative) character spacing must survive import and
+    // export, not be dropped on either side.
+    RtfDocument doc = RoundtripParse(
+        R"({\rtf1\ansi\deff0\fs24\expndtw-4 ABC\expndtw0 DEF\par})");
+    const RtfParagraph& para = std::get<RtfParagraph>(doc.elements.front());
+    QCOMPARE(para.runs.size(), 2u);
+    QCOMPARE(para.runs[0].format.expnd, -4);
+    QCOMPARE(para.runs[1].format.expnd, 0);
+}
+
+void TestSemanticComparison::ExpndUnitRoundtrip() {
+    // \expnd20 is 20 quarter-points = 100 twips; export re-emits it as
+    // \expndtw, so the re-parsed value must be 100 twips, not 20.
+    RtfDocument doc = RoundtripParse(
+        R"({\rtf1\ansi\deff0\fs24\expnd20 ABC\expnd0 DEF\par})");
+    const RtfParagraph& para = std::get<RtfParagraph>(doc.elements.front());
+    QCOMPARE(para.runs.size(), 2u);
+    QCOMPARE(para.runs[0].format.expnd, 100);
+    QCOMPARE(para.runs[1].format.expnd, 0);
 }
 
 

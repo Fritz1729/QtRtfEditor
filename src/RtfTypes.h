@@ -478,7 +478,7 @@ inline constexpr std::array<RunFormatIntField, 11> kRunFormatIntFields = {{
     {&RtfRunFormat::bgColorIndex,   "\\cb",       "\\cb0"},
     {&RtfRunFormat::upOffset,       "\\up",       "\\up0"},
     {&RtfRunFormat::dnOffset,       "\\dn",       "\\dn0"},
-    {&RtfRunFormat::expnd,          "\\expnd",    nullptr},
+    {&RtfRunFormat::expnd,          "\\expndtw",  nullptr},
     {nullptr,                       nullptr,     nullptr},
     {&RtfRunFormat::ulColorIndex,   "\\ulc",      "\\ulc0"},
     {&RtfRunFormat::highlightIndex, "\\highlight", nullptr},

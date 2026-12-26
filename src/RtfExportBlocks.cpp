@@ -223,7 +223,7 @@ RtfRunFormat BlockExportContext::CharFormatToRtfRunFormat(const QTextCharFormat&
     if (ulCol.isValid())
         cur.ulColorIndex = LookupColorIndex(ulCol, colorList);
     qreal spacing = charFmt.fontLetterSpacing();
-    if (spacing > 0) {
+    if (spacing != 0) {
         cur.expnd = lround(spacing * kExpndToEm / ptSize);
     }
     return cur;

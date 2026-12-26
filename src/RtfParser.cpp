@@ -315,7 +315,14 @@ void RtfParser::Dispatch(const RtfControl& ctrl, int arg) {
     }
     case RtfControl::Action::SetCharProp: {
         FinalizeRun();
-        if (arg < 0) break;
+        // Negative values are only meaningful for character spacing
+        // (condensed); other properties keep the non-negative guard.
+        if (arg < 0 && ctrl.value.charSetProp != RtfControl::CharSetProp::Expnd) break;
+        // \expnd is in quarter-points, \expndtw in twips; normalize to
+        // twips (1 quarter-point = 5 twips) so the model has one unit.
+        if (ctrl.value.charSetProp == RtfControl::CharSetProp::Expnd &&
+            strcmp(ctrl.keyword, "expnd") == 0)
+            arg *= 5;
         const auto idx = static_cast<std::size_t>(std::to_underlying(ctrl.value.charSetProp));
         if (idx >= kRunFormatIntFields.size()) break;
         const RunFormatIntField& field = kRunFormatIntFields[idx];
