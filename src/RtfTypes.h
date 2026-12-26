@@ -3,6 +3,7 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -175,12 +176,23 @@ constexpr std::array<TableCellBorderMember, 4> kBorderMembers = {{
     { &TableCellBorders::bottomWidth,&TableCellBorders::bottomStyle,&TableCellBorders::bottomColor },
 }};
 
+// Preferred width from \trwWidth/\trftsWidth (row) or \clwWidth/\clftsWidth
+// (cell). value is -1 when absent; type is the \trftsWidth/\clftsWidth unit
+// (0 = use \cellx, 1 = auto, 2 = percentage, 3 = twips), -1 when absent.
+// A width is only meaningful together with its type, so both travel together.
+struct PreferredWidth {
+    int value = -1;
+    int type = -1;
+
+    bool operator==(const PreferredWidth& other) const = default;
+};
+
 struct TableCellFormat {
-    int width = 0;
     int vertAlign = 0;
     int shadingColor = -1;
     TableCellBorders borders;
     std::array<int, 4> padding = {{0, 0, 0, 0}};
+    PreferredWidth preferredWidth;
 
     bool operator==(const TableCellFormat& other) const = default;
 };
@@ -533,8 +545,9 @@ struct RtfTableRowEntry {
     TableCellBorders rowBorders;
     std::array<int, 4> rowPadding = {{0, 0, 0, 0}};
     Qt::Alignment tableAlignment = Qt::AlignLeft;
-    int tableLeftPosition = 0;
-    int tableWidth = 0;
+    std::optional<int> oTableLeftPosition;
+    std::optional<int> oTableWidth;
+    PreferredWidth tablePreferredWidth;
 
     bool operator==(const RtfTableRowEntry& other) const = default;
 };
@@ -544,7 +557,9 @@ struct RtfDocument {
     int defaultLangId = 0;
     int viewKind = 0;
     int ucByteCount = 1;
-    int codePage = 1252;
+    // Explicit \ansicpg only; nullopt when the header did not give one.
+    // The Parse() codePage argument is a separate decode-time default.
+    std::optional<int> oCodePage;
     int defaultTabStopTwips = kDefaultTabStopTwips;
     bool firstBidi = false;  // Header flag: a single default font is used instead of the associated default-font set; preserved verbatim
     std::vector<RtfColorEntry> colors;

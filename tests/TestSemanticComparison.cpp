@@ -218,6 +218,18 @@ private slots:
     // Table alignment
     void DifferentTableAlignment();
 
+    // \trleft / \trw / \trwWidth / \clwWidth preservation
+    void DifferentTableLeftPosition();
+    void DifferentBareTableWidth();
+    void DifferentTablePreferredWidth();
+    void DifferentTablePreferredWidthType();
+    void DifferentCellPreferredWidth();
+    void TableLeftPositionRoundtrip();
+    void TablePreferredWidthRoundtrip();
+    void CellPreferredWidthRoundtrip();
+    void DifferentCodePage();
+    void AnsicpgRoundtrip();
+
     // Row borders vs cell borders
     void RowBorderVsCellBorderSame();
     void RowBorderVsCellBorderDifferent();
@@ -829,6 +841,70 @@ void TestSemanticComparison::DifferentTableAlignment() {
     std::string rtfA = R"({\rtf1\ansi\deff0{\trowd \trql \cellx2000 \intbl A\cell \row}})";
     std::string rtfB = R"({\rtf1\ansi\deff0{\trowd \trqc \cellx2000 \intbl A\cell \row}})";
     AssertRtfDifferent(rtfA, rtfB);
+}
+
+void TestSemanticComparison::DifferentTableLeftPosition() {
+    std::string rtfA = R"({\rtf1\ansi\deff0{\trowd \trleft36 \cellx2000 \intbl A\cell \row}})";
+    std::string rtfB = R"({\rtf1\ansi\deff0{\trowd \trleft72 \cellx2000 \intbl A\cell \row}})";
+    AssertRtfDifferent(rtfA, rtfB);
+}
+
+void TestSemanticComparison::DifferentBareTableWidth() {
+    std::string rtfA = R"({\rtf1\ansi\deff0{\trowd \trw2000 \cellx2000 \intbl A\cell \row}})";
+    std::string rtfB = R"({\rtf1\ansi\deff0{\trowd \trw4000 \cellx2000 \intbl A\cell \row}})";
+    AssertRtfDifferent(rtfA, rtfB);
+}
+
+void TestSemanticComparison::DifferentTablePreferredWidth() {
+    std::string rtfA = R"({\rtf1\ansi\deff0{\trowd \trwWidth2000\trftsWidth3 \cellx2000 \intbl A\cell \row}})";
+    std::string rtfB = R"({\rtf1\ansi\deff0{\trowd \trwWidth4000\trftsWidth3 \cellx2000 \intbl A\cell \row}})";
+    AssertRtfDifferent(rtfA, rtfB);
+}
+
+void TestSemanticComparison::DifferentTablePreferredWidthType() {
+    std::string rtfA = R"({\rtf1\ansi\deff0{\trowd \trwWidth50\trftsWidth2 \cellx2000 \intbl A\cell \row}})";
+    std::string rtfB = R"({\rtf1\ansi\deff0{\trowd \trwWidth50\trftsWidth3 \cellx2000 \intbl A\cell \row}})";
+    AssertRtfDifferent(rtfA, rtfB);
+}
+
+void TestSemanticComparison::DifferentCellPreferredWidth() {
+    std::string rtfA = R"({\rtf1\ansi\deff0{\trowd \cellx2000 \clwWidth2000\clftsWidth3 \intbl A\cell \row}})";
+    std::string rtfB = R"({\rtf1\ansi\deff0{\trowd \cellx2000 \clwWidth1000\clftsWidth3 \intbl A\cell \row}})";
+    AssertRtfDifferent(rtfA, rtfB);
+}
+
+void TestSemanticComparison::TableLeftPositionRoundtrip() {
+    const std::string rtf = R"({\rtf1\ansi\deff0{\trowd \trleft36 \cellx2000 \intbl A\cell \row}{\trowd \trleft72 \cellx2000 \intbl B\cell \row}})";
+    Rte::RichTextEdit editor;
+    editor.Load(rtf, Rte::FormatMode::Rtf);
+    AssertRtfIdentical(rtf, editor.Save(Rte::FormatMode::Rtf));
+}
+
+void TestSemanticComparison::TablePreferredWidthRoundtrip() {
+    const std::string rtf = R"({\rtf1\ansi\deff0{\trowd \trwWidth2000\trftsWidth3 \cellx2000 \intbl A\cell \row}})";
+    Rte::RichTextEdit editor;
+    editor.Load(rtf, Rte::FormatMode::Rtf);
+    AssertRtfIdentical(rtf, editor.Save(Rte::FormatMode::Rtf));
+}
+
+void TestSemanticComparison::CellPreferredWidthRoundtrip() {
+    const std::string rtf = R"({\rtf1\ansi\deff0{\trowd \cellx2000 \clwWidth2000\clftsWidth3 \intbl A\cell \row}})";
+    Rte::RichTextEdit editor;
+    editor.Load(rtf, Rte::FormatMode::Rtf);
+    AssertRtfIdentical(rtf, editor.Save(Rte::FormatMode::Rtf));
+}
+
+void TestSemanticComparison::DifferentCodePage() {
+    std::string rtfA = R"({\rtf1\ansi\ansicpg1252\deff0 Text\par})";
+    std::string rtfB = R"({\rtf1\ansi\ansicpg1253\deff0 Text\par})";
+    AssertRtfDifferent(rtfA, rtfB);
+}
+
+void TestSemanticComparison::AnsicpgRoundtrip() {
+    const std::string rtf = R"({\rtf1\ansi\ansicpg1253\deff0 Text\par})";
+    Rte::RichTextEdit editor;
+    editor.Load(rtf, Rte::FormatMode::Rtf);
+    AssertRtfIdentical(rtf, editor.Save(Rte::FormatMode::Rtf));
 }
 
 void TestSemanticComparison::RowBorderVsCellBorderSame() {

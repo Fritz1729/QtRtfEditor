@@ -30,6 +30,13 @@ void ExportTable(ostringstream& out, QTextTable* table, const vector<QColor>& co
         cellxPositions.push_back(cumulative);
     }
 
+    const std::vector<std::optional<int>> oRowLeftPositions =
+        DecodeRowInts(tableFmt.property(UserPropTableRowLeftPositions).toString(), rowCount);
+    const std::vector<std::optional<int>> oRowBareWidths =
+        DecodeRowInts(tableFmt.property(UserPropTableRowBareWidths).toString(), rowCount);
+    const std::vector<PreferredWidth> rowPreferredWidths =
+        DecodeRowPreferredWidths(tableFmt.property(UserPropTableRowPreferredWidths).toString(), rowCount);
+
     for (int r = 0; r < rowCount; ++r) {
         out << "{\\trowd ";
         for (int pos : cellxPositions) {
@@ -42,6 +49,16 @@ void ExportTable(ostringstream& out, QTextTable* table, const vector<QColor>& co
             if (tAlign & Qt::AlignHCenter) out << "\\trqc";
             else if (tAlign & Qt::AlignRight) out << "\\trqr";
             else out << "\\trql";
+        }
+
+        // Per-row \trleft / \trw / \trwWidth (carried on the table format)
+        if (oRowLeftPositions[static_cast<size_t>(r)].has_value())
+            out << "\\trleft" << *oRowLeftPositions[static_cast<size_t>(r)];
+        if (oRowBareWidths[static_cast<size_t>(r)].has_value())
+            out << "\\trw" << *oRowBareWidths[static_cast<size_t>(r)];
+        const PreferredWidth& preferred = rowPreferredWidths[static_cast<size_t>(r)];
+        if (preferred.value >= 0 && preferred.type >= 0) {
+            out << "\\trwWidth" << preferred.value << "\\trftsWidth" << preferred.type;
         }
 
         out << "\n";
@@ -90,6 +107,15 @@ void ExportTable(ostringstream& out, QTextTable* table, const vector<QColor>& co
             }
 
             QTextTableCellFormat cf(cell.format().toTableCellFormat());
+
+            // Emit cell preferred width (\clwWidth/\clftsWidth, stored as
+            // properties — Qt has no field for it)
+            QVariant clWidthValue = cell.format().property(UserPropCellPreferredWidthValue);
+            QVariant clWidthType = cell.format().property(UserPropCellPreferredWidthType);
+            if (clWidthValue.isValid() && clWidthType.isValid()) {
+                out << "\\clwWidth" << clWidthValue.toInt()
+                    << "\\clftsWidth" << clWidthType.toInt() << ' ';
+            }
 
             // Emit cell shading (stored as property — Qt has no cell background API)
             QColor shading = ParseRgbString(cell.format().property(UserPropCellShading).toString());

@@ -54,6 +54,10 @@ constexpr TableSide CtrlWordToSide(RtfControl::TableCtrlWord ctrl) {
         case RtfControl::TableCtrlWord::TrAlignRight:
         case RtfControl::TableCtrlWord::TrLeft:
         case RtfControl::TableCtrlWord::TrWidth:
+        case RtfControl::TableCtrlWord::TrWidthValue:
+        case RtfControl::TableCtrlWord::TrWidthType:
+        case RtfControl::TableCtrlWord::ClWidthValue:
+        case RtfControl::TableCtrlWord::ClWidthType:
         case RtfControl::TableCtrlWord::ParaBorderTop:
         case RtfControl::TableCtrlWord::ParaBorderBottom:
         case RtfControl::TableCtrlWord::ParaBorderLeft:
@@ -338,11 +342,28 @@ void TableParser::HandleControl(RtfControl::TableCtrlWord ctrl, int arg) {
         break;
 
     case RtfControl::TableCtrlWord::TrLeft:
-        if (arg >= 0) _currentRow.tableLeftPosition = arg;
+        // Offsets may be negative (e.g. \trleft-158 in the RTF 1.8 examples).
+        _currentRow.oTableLeftPosition = arg;
         break;
 
     case RtfControl::TableCtrlWord::TrWidth:
-        if (arg >= 0) _currentRow.tableWidth = arg;
+        if (arg >= 0) _currentRow.oTableWidth = arg;
+        break;
+
+    case RtfControl::TableCtrlWord::TrWidthValue:
+        if (arg >= 0) _currentRow.tablePreferredWidth.value = arg;
+        break;
+
+    case RtfControl::TableCtrlWord::TrWidthType:
+        if (arg >= 0) _currentRow.tablePreferredWidth.type = arg;
+        break;
+
+    case RtfControl::TableCtrlWord::ClWidthValue:
+        if (arg >= 0) _currentCellFormat.preferredWidth.value = arg;
+        break;
+
+    case RtfControl::TableCtrlWord::ClWidthType:
+        if (arg >= 0) _currentCellFormat.preferredWidth.type = arg;
         break;
 
     case RtfControl::TableCtrlWord::TrBorderLeft:

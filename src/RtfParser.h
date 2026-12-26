@@ -94,6 +94,11 @@ private:
     std::string _fieldAnchorHref;
 
     PendingParaBorder _pendingParaBorder;
+
+    // Code page in effect for hex-escape decoding: the Parse() argument,
+    // updated when \ansicpg is seen. RtfDocument::oCodePage records only
+    // an explicit \ansicpg.
+    int _effectiveCodePage = 1252;
 };
 
 } // namespace Rte

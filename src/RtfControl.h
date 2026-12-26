@@ -68,7 +68,8 @@ struct RtfControl {
         ClPadLeft, ClPadTop, ClPadRight, ClPadBottom,
         TrPadLeft, TrPadTop, TrPadRight, TrPadBottom,
         TrAlignLeft, TrAlignCenter, TrAlignRight,
-        TrLeft, TrWidth,
+        TrLeft, TrWidth, TrWidthValue, TrWidthType,
+        ClWidthValue, ClWidthType,
         TrBorderLeft, TrBorderTop, TrBorderRight, TrBorderBottom,
         // Paragraph border segments and styles. Shared with table borders
         // (same <brdrk> set); routed to paragraph handling when not in a table.

@@ -288,6 +288,14 @@ static RtfCompareResult DoCompareDocuments(const RtfDocument& a, const RtfDocume
         return RtfCompareResult::StructuralDiff;
     if (ReportIntDiff("Document", "defaultTabStopTwips", a.defaultTabStopTwips, b.defaultTabStopTwips, reason))
         return RtfCompareResult::StructuralDiff;
+    if (a.oCodePage != b.oCodePage) {
+        auto codePageText = [](const std::optional<int>& oPage) {
+            return oPage.has_value() ? std::to_string(*oPage) : std::string("absent");
+        };
+        reason = "Document codePage: " + codePageText(a.oCodePage) +
+                 " vs " + codePageText(b.oCodePage);
+        return RtfCompareResult::StructuralDiff;
+    }
 
     // Group consecutive table rows into tables for comparison
     const std::vector<TableGroup> tablesA = GroupTables(a);
@@ -362,6 +370,14 @@ static RtfCompareResult DoCompareDocuments(const RtfDocument& a, const RtfDocume
             for (size_t ri = 0; ri < rowCountA; ++ri) {
                 const RtfTableRowEntry& rowA = std::get<RtfTableRowEntry>(a.elements[tablesA[tableIdxA].startIdx + ri]);
                 const RtfTableRowEntry& rowB = std::get<RtfTableRowEntry>(b.elements[tablesB[tableIdxB].startIdx + ri]);
+
+                if (rowA.oTableLeftPosition != rowB.oTableLeftPosition ||
+                    rowA.oTableWidth != rowB.oTableWidth ||
+                    rowA.tablePreferredWidth != rowB.tablePreferredWidth) {
+                    reason = "Table " + std::to_string(tableIdxA) +
+                             " row " + std::to_string(ri) + " width/leftPosition differs";
+                    return RtfCompareResult::StructuralDiff;
+                }
 
                 if (rowA.cells.size() != rowB.cells.size()) {
                     reason = "Table " + std::to_string(tableIdxA) +
@@ -443,6 +459,15 @@ static RtfCompareResult DoCompareDocuments(const RtfDocument& a, const RtfDocume
 
                     if (ReportResolvedColorDiff(cellKind, "shadingColor",
                             fmtA.shadingColor, fmtB.shadingColor, a, b, reason)) {
+                        return RtfCompareResult::StructuralDiff;
+                    }
+
+                    if (fmtA.preferredWidth != fmtB.preferredWidth) {
+                        reason = cellKind + " preferredWidth: " +
+                                 std::to_string(fmtA.preferredWidth.value) + "/" +
+                                 std::to_string(fmtA.preferredWidth.type) + " vs " +
+                                 std::to_string(fmtB.preferredWidth.value) + "/" +
+                                 std::to_string(fmtB.preferredWidth.type);
                         return RtfCompareResult::StructuralDiff;
                     }
                 }

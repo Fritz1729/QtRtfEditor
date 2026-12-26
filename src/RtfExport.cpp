@@ -51,7 +51,12 @@ string ExportRtf(const QTextDocument& document) {
     CollectDocumentResources(document, defaultFont, res);
     CollectTableCellColors(document.rootFrame(), res.colorList);
 
-    out << "{\\rtf1\\ansi\\deff" << res.defaultFontIdx;
+    out << "{\\rtf1\\ansi";
+    QVariant codePageVar = document.property(UserPropMetaCodePage);
+    if (codePageVar.isValid()) {
+        out << "\\ansicpg" << codePageVar.toInt();
+    }
+    out << "\\deff" << res.defaultFontIdx;
     if (defaultTabStopTwips != kDefaultTabStopTwips)
         out << "\\deftab" << defaultTabStopTwips;
 

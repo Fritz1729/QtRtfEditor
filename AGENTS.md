@@ -42,7 +42,7 @@ Out-of-source into `build/`. Convenience wrapper: `./build.sh`. `-Wall` always e
 
 - Classes/Structs, Functions/Methods: `PascalCase`
 - Class member variables: `_camelCase` (leading underscore) — only class members, not plain structs/POD
-- Member prefixes: `p` (pointer), `up` (unique_ptr), `r` (non-const ref); avoid type-redundant names
+- Member prefixes: `p` (pointer), `up` (unique_ptr), `r` (non-const ref), `o` (std::optional); avoid type-redundant names. The `o` prefix also applies to local variables and parameters holding `std::optional` values (including vectors of optionals)
 
 ### Documentation
 

@@ -55,7 +55,7 @@ static_assert(kParagraphFormatFields.size() == static_cast<std::size_t>(RtfContr
 
 RtfDocument RtfParser::Parse(const string& rtf, int codePage) {
     _doc = RtfDocument{};
-    _doc.codePage = codePage;
+    _effectiveCodePage = codePage;
     _input = InputReader(rtf);
     _literalText.clear();
     _tableParser.Reset();
@@ -150,6 +150,10 @@ static bool IsParaBorderCtrl(const RtfControl& ctrl) {
         case RtfControl::TableCtrlWord::TrAlignRight:
         case RtfControl::TableCtrlWord::TrLeft:
         case RtfControl::TableCtrlWord::TrWidth:
+        case RtfControl::TableCtrlWord::TrWidthValue:
+        case RtfControl::TableCtrlWord::TrWidthType:
+        case RtfControl::TableCtrlWord::ClWidthValue:
+        case RtfControl::TableCtrlWord::ClWidthType:
         case RtfControl::TableCtrlWord::TrBorderLeft:
         case RtfControl::TableCtrlWord::TrBorderTop:
         case RtfControl::TableCtrlWord::TrBorderRight:
@@ -198,6 +202,10 @@ static TableSide ParaBorderSideFor(RtfControl::TableCtrlWord ctrl) {
         case RtfControl::TableCtrlWord::TrAlignRight:
         case RtfControl::TableCtrlWord::TrLeft:
         case RtfControl::TableCtrlWord::TrWidth:
+        case RtfControl::TableCtrlWord::TrWidthValue:
+        case RtfControl::TableCtrlWord::TrWidthType:
+        case RtfControl::TableCtrlWord::ClWidthValue:
+        case RtfControl::TableCtrlWord::ClWidthType:
         case RtfControl::TableCtrlWord::TrBorderLeft:
         case RtfControl::TableCtrlWord::TrBorderTop:
         case RtfControl::TableCtrlWord::TrBorderRight:
@@ -341,6 +349,10 @@ void RtfParser::HandleParaBorderCtrl(RtfControl::TableCtrlWord ctrl, int arg) {
         case RtfControl::TableCtrlWord::TrAlignRight:
         case RtfControl::TableCtrlWord::TrLeft:
         case RtfControl::TableCtrlWord::TrWidth:
+        case RtfControl::TableCtrlWord::TrWidthValue:
+        case RtfControl::TableCtrlWord::TrWidthType:
+        case RtfControl::TableCtrlWord::ClWidthValue:
+        case RtfControl::TableCtrlWord::ClWidthType:
         case RtfControl::TableCtrlWord::TrBorderLeft:
         case RtfControl::TableCtrlWord::TrBorderTop:
         case RtfControl::TableCtrlWord::TrBorderRight:
@@ -506,7 +518,10 @@ void RtfParser::Dispatch(const RtfControl& ctrl, int arg) {
             return;
         }
         if (strcmp(ctrl.keyword, "ansicpg") == 0) {
-            if (arg >= 0) _doc.codePage = arg;
+            if (arg >= 0) {
+                _effectiveCodePage = arg;
+                _doc.oCodePage = arg;
+            }
             return;
         }
         if (strcmp(ctrl.keyword, "fbidis") == 0) {
@@ -767,7 +782,7 @@ void RtfParser::ParseControl() {
             fcharset = _doc.fonts[static_cast<size_t>(fi)].fcharset;
             fontFamily = _doc.fonts[static_cast<size_t>(fi)].family;
         }
-        AppendUtf8(static_cast<uint32_t>(MapHexByteToCodepoint(val, fcharset, _doc.codePage, fontFamily)));
+        AppendUtf8(static_cast<uint32_t>(MapHexByteToCodepoint(val, fcharset, _effectiveCodePage, fontFamily)));
     } else if ((c == 'u' || c == 'U') && !_input.IsEof() && (_input.PeekIf(IsDigit, 1) || _input.PeekIs('-', 1))) {
         // Unicode escape: \uNNN? (only if 'u' is immediately followed by digit)
         ParseUnicodeEscape();

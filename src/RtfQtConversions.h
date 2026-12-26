@@ -42,11 +42,20 @@ constexpr int UserPropParaShading = 1022;
 constexpr int UserPropParaTabLeaders = 1023;
 constexpr int UserPropFontCharset = 1024;
 constexpr int UserPropBlockPntextFontCharset = 1025;
+constexpr int UserPropCellPreferredWidthValue = 1026;
+constexpr int UserPropCellPreferredWidthType = 1027;
 constexpr const char* UserPropMetaDefaultLangId = "rtf_meta_defaultLangId";
 constexpr const char* UserPropMetaViewKind = "rtf_meta_viewKind";
 constexpr const char* UserPropMetaUcByteCount = "rtf_meta_ucByteCount";
 constexpr const char* UserPropMetaDefaultTabStopTwips = "rtf_meta_defaultTabStopTwips";
 constexpr const char* UserPropMetaFbidis = "rtf_meta_fbidis";
+constexpr const char* UserPropMetaCodePage = "rtf_meta_codePage";
+// Per-row table properties (one entry per row, comma-separated; an empty
+// entry means the control word was absent for that row). Qt has no field
+// for \trleft / \trw / \trwWidth, so they are carried on the table format.
+constexpr int UserPropTableRowLeftPositions = 1028;
+constexpr int UserPropTableRowBareWidths = 1029;
+constexpr int UserPropTableRowPreferredWidths = 1030;
 
 // QByteArray <-> std::vector<uint8_t> conversion helpers (for RtfImage::data)
 inline std::vector<uint8_t> ByteArrayToVector(const QByteArray& ba) {
@@ -271,6 +280,54 @@ inline std::vector<TabLeader> DecodeTabLeaders(const QString& encoded) {
         leaders.push_back(static_cast<TabLeader>(part.toInt()));
     }
     return leaders;
+}
+
+// Per-row \trleft / \trw lists: one entry per row, "" for absent rows.
+inline QString EncodeRowInts(const std::vector<std::optional<int>>& oRows) {
+    QStringList parts;
+    for (const std::optional<int>& oValue : oRows) {
+        parts << (oValue.has_value() ? QString::number(*oValue) : QString());
+    }
+    return parts.join(',');
+}
+
+inline std::vector<std::optional<int>> DecodeRowInts(const QString& encoded, int rowCount) {
+    std::vector<std::optional<int>> oRows;
+    const QStringList parts = encoded.split(',');
+    for (int r = 0; r < rowCount; ++r) {
+        if (r < parts.size() && !parts[r].isEmpty())
+            oRows.push_back(parts[r].toInt());
+        else
+            oRows.push_back(std::nullopt);
+    }
+    return oRows;
+}
+
+// Per-row \trwWidth/\trftsWidth pairs: "value:type" per row, "" for absent.
+inline QString EncodeRowPreferredWidths(const std::vector<PreferredWidth>& rows) {
+    QStringList parts;
+    for (const PreferredWidth& width : rows) {
+        parts << (width.value >= 0 && width.type >= 0
+                      ? QString("%1:%2").arg(width.value).arg(width.type) : QString());
+    }
+    return parts.join(',');
+}
+
+inline std::vector<PreferredWidth> DecodeRowPreferredWidths(const QString& encoded, int rowCount) {
+    std::vector<PreferredWidth> rows;
+    const QStringList parts = encoded.split(',');
+    for (int r = 0; r < rowCount; ++r) {
+        PreferredWidth width;
+        if (r < parts.size() && !parts[r].isEmpty()) {
+            const QStringList pair = parts[r].split(':');
+            if (pair.size() == 2) {
+                width.value = pair[0].toInt();
+                width.type = pair[1].toInt();
+            }
+        }
+        rows.push_back(width);
+    }
+    return rows;
 }
 
 inline std::array<ParaBorderRgb, 4> DecodeParaBorders(const QString& encoded) {

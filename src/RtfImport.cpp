@@ -415,6 +415,22 @@ void FlushTableRows(QTextCursor& cursor, std::vector<const RtfTableRowEntry*>& t
     }
     tableFmt.setColumnWidthConstraints(constraints);
 
+    // Per-row \trleft / \trw / \trwWidth values: Qt has no field for them,
+    // so they are carried on the table format for export.
+    {
+        std::vector<std::optional<int>> oLeftPositions;
+        std::vector<std::optional<int>> oBareWidths;
+        std::vector<PreferredWidth> preferredWidths;
+        for (const RtfTableRowEntry* rowEntry : tableRows) {
+            oLeftPositions.push_back(rowEntry->oTableLeftPosition);
+            oBareWidths.push_back(rowEntry->oTableWidth);
+            preferredWidths.push_back(rowEntry->tablePreferredWidth);
+        }
+        tableFmt.setProperty(UserPropTableRowLeftPositions, EncodeRowInts(oLeftPositions));
+        tableFmt.setProperty(UserPropTableRowBareWidths, EncodeRowInts(oBareWidths));
+        tableFmt.setProperty(UserPropTableRowPreferredWidths, EncodeRowPreferredWidths(preferredWidths));
+    }
+
     QTextTable* qtTable = cursor.insertTable(rowCount, colCount, tableFmt);
 
     for (int r = 0; r < rowCount; ++r) {
@@ -439,6 +455,13 @@ void FlushTableRows(QTextCursor& cursor, std::vector<const RtfTableRowEntry*>& t
                     if (shading.isValid()) {
                         cellFmt.setProperty(UserPropCellShading, ColorToRgbString(shading));
                     }
+                }
+
+                // Cell preferred width (\clwWidth/\clftsWidth) — Qt has no
+                // field for it; carry it on the cell format for export.
+                if (cellData.preferredWidth.value >= 0 && cellData.preferredWidth.type >= 0) {
+                    cellFmt.setProperty(UserPropCellPreferredWidthValue, cellData.preferredWidth.value);
+                    cellFmt.setProperty(UserPropCellPreferredWidthType, cellData.preferredWidth.type);
                 }
 
                 // Apply padding — cell padding takes precedence, fall back to row padding
@@ -528,6 +551,8 @@ void ImportRtf(QTextDocument* document, const std::string& rtf, int codePage) {
         document->setProperty(UserPropMetaDefaultTabStopTwips, doc.defaultTabStopTwips);
     if (doc.firstBidi)
         document->setProperty(UserPropMetaFbidis, true);
+    if (doc.oCodePage.has_value())
+        document->setProperty(UserPropMetaCodePage, *doc.oCodePage);
 }
 
 } // namespace Rte
