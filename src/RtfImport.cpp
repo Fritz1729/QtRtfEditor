@@ -44,7 +44,13 @@ QTextCharFormat BuildCharFormat(const RtfRunFormat& fmt, const RtfDocument& doc,
                                 const QFont& defaultFont) {
     QTextCharFormat charFmt;
 
-    if (fmt.fontSize > 0) {
+    if (fmt.fontSize == 0) {
+        // \fs0: invisible text. Qt cannot store a 0-point size, so mark
+        // the run with a property for export and use a sub-point size
+        // for display.
+        charFmt.setProperty(UserPropFontSizeZero, true);
+        charFmt.setFontPointSize(0.1);
+    } else if (fmt.fontSize > 0) {
         charFmt.setFontPointSize(fmt.fontSize / kHalfPtToPoint);
     }
     if (fmt.bold) {

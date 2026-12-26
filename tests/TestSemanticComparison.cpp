@@ -99,6 +99,7 @@ private slots:
     void SemanticColor();
     void SemanticFont();
     void SemanticFontCharset();
+    void FontSizeZeroRoundtrip();
     void SemanticSplitRun();
 
     // False negative guards — must flag as different
@@ -108,6 +109,7 @@ private slots:
     void DifferentSuperscript();
     void DifferentSubscript();
     void DifferentFontSize();
+    void DifferentFontSizeZero();
     void DifferentFontCharset();
     void DifferentSplitRunFormat();
     void DifferentRunColor();
@@ -347,6 +349,17 @@ void TestSemanticComparison::SemanticFontCharset() {
     AssertRtfIdentical(rtfA, rtfB);
 }
 
+void TestSemanticComparison::FontSizeZeroRoundtrip() {
+    // \fs0 marks invisible text and must survive import and export as
+    // \fs0, not be materialized as the default size.
+    RtfDocument doc = RoundtripParse(
+        R"({\rtf1\ansi\deff0\fs33 A\fs0 B\par})");
+    const RtfParagraph& para = std::get<RtfParagraph>(doc.elements.front());
+    QCOMPARE(para.runs.size(), 2u);
+    QCOMPARE(para.runs[0].format.fontSize, 33);
+    QCOMPARE(para.runs[1].format.fontSize, 0);
+}
+
 void TestSemanticComparison::DifferentFontCharset() {
     // Same family, different \fcharset
     std::string rtfA = R"({\rtf1\ansi\deff0
@@ -452,6 +465,13 @@ void TestSemanticComparison::DifferentSubscript() {
 void TestSemanticComparison::DifferentFontSize() {
     std::string rtfA = R"({\rtf1\ansi\deff0\f0\fs24 Text\par})";
     std::string rtfB = R"({\rtf1\ansi\deff0\f0\fs48 Text\par})";
+    AssertRtfDifferent(rtfA, rtfB);
+}
+
+void TestSemanticComparison::DifferentFontSizeZero() {
+    // \fs0 marks invisible text, distinct from any real size
+    std::string rtfA = R"({\rtf1\ansi\deff0\fs33 A\fs0 B\par})";
+    std::string rtfB = R"({\rtf1\ansi\deff0\fs33 A\fs33 B\par})";
     AssertRtfDifferent(rtfA, rtfB);
 }
 

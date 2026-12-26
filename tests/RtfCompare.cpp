@@ -147,7 +147,7 @@ static bool ReportResolvedColorDiff(const std::string& loc, const char* name,
 
 static bool CompareFormatSemantic(const RtfRunFormat& fmtA, const RtfRunFormat& fmtB,
     const RtfDocument& docA, const RtfDocument& docB,
-    const std::string& loc, int& effFsA, int& effFsB, std::string& reason) {
+    const std::string& loc, std::string& reason) {
     if (ReportMemberDiff(loc, "bold", fmtA, fmtB, &RtfRunFormat::bold, reason)) return false;
     if (ReportMemberDiff(loc, "italic", fmtA, fmtB, &RtfRunFormat::italic, reason)) return false;
     if (ReportMemberDiff(loc, "underline", fmtA, fmtB, &RtfRunFormat::underline, reason)) return false;
@@ -180,11 +180,9 @@ static bool CompareFormatSemantic(const RtfRunFormat& fmtA, const RtfRunFormat& 
         return false;
     }
 
-    int effA = fmtA.fontSize > 0 ? fmtA.fontSize : effFsA;
-    int effB = fmtB.fontSize > 0 ? fmtB.fontSize : effFsB;
-    if (ReportIntDiff(loc, "fontSize", effA, effB, reason)) return false;
-    effFsA = effA;
-    effFsB = effB;
+    // fontSize defaults to 24 half-points, so 0 only ever means an
+    // explicit \fs0 (invisible text), distinct from any real size.
+    if (ReportMemberDiff(loc, "fontSize", fmtA, fmtB, &RtfRunFormat::fontSize, reason)) return false;
 
     // Always resolve — equal indices may point at different colors
     // in different color tables
@@ -221,7 +219,7 @@ static bool CompareFormatSemantic(const RtfRunFormat& fmtA, const RtfRunFormat& 
 
 static RtfCompareResult CompareRunsSemantic(const std::vector<RtfRun>& runsA,
     const std::vector<RtfRun>& runsB, const RtfDocument& docA, const RtfDocument& docB,
-    const std::string& kind, size_t locIdx, int& effFsA, int& effFsB, std::string& reason) {
+    const std::string& kind, size_t locIdx, std::string& reason) {
     // Compare total text
     std::string textA, textB;
     for (const RtfRun& run : runsA) textA += run.text;
@@ -246,7 +244,7 @@ static RtfCompareResult CompareRunsSemantic(const std::vector<RtfRun>& runsA,
         if (idxA < runsA.size() && idxB < runsB.size()) {
             std::string loc = BuildRunLocation(kind, locIdx, charPos, idxA, idxB);
             if (!CompareFormatSemantic(runsA[idxA].format, runsB[idxB].format,
-                    docA, docB, loc, effFsA, effFsB, reason)) {
+                    docA, docB, loc, reason)) {
                 return RtfCompareResult::StructuralDiff;
             }
         }
@@ -312,7 +310,6 @@ static RtfCompareResult DoCompareDocuments(const RtfDocument& a, const RtfDocume
     size_t elemIdxA = 0, elemIdxB = 0;
     size_t tableIdxA = 0, tableIdxB = 0;
     size_t paraIdx = 0, imgIdx = 0;
-    int effFontSizeA = 0, effFontSizeB = 0;
 
     while (elemIdxA < a.elements.size() || elemIdxB < b.elements.size()) {
         // Skip to next logical element (table, paragraph, or image)
@@ -393,9 +390,8 @@ static RtfCompareResult DoCompareDocuments(const RtfDocument& a, const RtfDocume
 
                     std::string cellKind = "Table " + std::to_string(tableIdxA) +
                         " row " + std::to_string(ri) + " cell " + std::to_string(ci);
-                    int cellEffFsA = 0, cellEffFsB = 0;
                     if (CompareRunsSemantic(runsA, runsB, a, b, cellKind, 0,
-                            cellEffFsA, cellEffFsB, reason) != RtfCompareResult::Identical) {
+                            reason) != RtfCompareResult::Identical) {
                         return RtfCompareResult::StructuralDiff;
                     }
 
@@ -610,8 +606,7 @@ static RtfCompareResult DoCompareDocuments(const RtfDocument& a, const RtfDocume
                 }
 
                 if (CompareRunsSemantic(paraA.runs, paraB.runs, a, b,
-                        "Paragraph", paraIdx, effFontSizeA, effFontSizeB,
-                        reason) != RtfCompareResult::Identical) {
+                        "Paragraph", paraIdx, reason) != RtfCompareResult::Identical) {
                     return RtfCompareResult::StructuralDiff;
                 }
 

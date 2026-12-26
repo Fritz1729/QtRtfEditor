@@ -58,6 +58,7 @@ constexpr int UserPropTableRowLeftPositions = 1028;
 constexpr int UserPropTableRowBareWidths = 1029;
 constexpr int UserPropTableRowPreferredWidths = 1030;
 constexpr int UserPropTableRowGaps = 1031;
+constexpr int UserPropFontSizeZero = 1032;
 
 // QByteArray <-> std::vector<uint8_t> conversion helpers (for RtfImage::data)
 inline std::vector<uint8_t> ByteArrayToVector(const QByteArray& ba) {

@@ -186,7 +186,8 @@ RtfRunFormat BlockExportContext::CharFormatToRtfRunFormat(const QTextCharFormat&
     RtfRunFormat cur;
     qreal ptSize = charFmt.fontPointSize();
     if (ptSize <= 0) ptSize = defaultFont.pointSizeF();
-    cur.fontSize = static_cast<int>(ptSize * kHalfPtToPoint);
+    cur.fontSize = charFmt.property(UserPropFontSizeZero).toBool()
+        ? 0 : static_cast<int>(ptSize * kHalfPtToPoint);
 
     QString fam;
     QStringList fFams = charFmt.fontFamilies().toStringList();

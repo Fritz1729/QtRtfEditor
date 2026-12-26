@@ -73,6 +73,7 @@ private slots:
     void HyperlinkInternalBookmark();
     void HyperlinkWithBold();
     void NegativeFirstLineIndent();
+    void FontSizeZeroParse();
     void NegativeExpndParse();
     void ExpndQuarterPointsNormalized();
     void NegativeFontSizeRejected();
@@ -498,6 +499,18 @@ void TestParser::NegativeFirstLineIndent() {
     RtfDocument doc = RtfParser{}.Parse(R"({\rtf1\ansi\deff0\fi-200 Text\par})");
     const RtfParagraph& para = OnlyParagraph(doc);
     QCOMPARE(para.format.firstLineIndent, -200);
+}
+
+void TestParser::FontSizeZeroParse() {
+    // No \fs yet: the default is 24 half-points. \fs0 is the only way
+    // to get 0, and it marks invisible text.
+    RtfDocument doc = RtfParser{}.Parse(
+        R"({\rtf1\ansi\deff0 A\fs0 B\fs33 C\par})");
+    const RtfParagraph& para = OnlyParagraph(doc);
+    QCOMPARE(para.runs.size(), 3u);
+    QCOMPARE(para.runs[0].format.fontSize, 24);
+    QCOMPARE(para.runs[1].format.fontSize, 0);
+    QCOMPARE(para.runs[2].format.fontSize, 33);
 }
 
 void TestParser::NegativeExpndParse() {
