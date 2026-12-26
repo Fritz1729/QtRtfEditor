@@ -415,20 +415,23 @@ void FlushTableRows(QTextCursor& cursor, std::vector<const RtfTableRowEntry*>& t
     }
     tableFmt.setColumnWidthConstraints(constraints);
 
-    // Per-row \trleft / \trw / \trwWidth values: Qt has no field for them,
-    // so they are carried on the table format for export.
+    // Per-row \trleft / \trw / \trwWidth / \trgaph values: Qt has no field
+    // for them, so they are carried on the table format for export.
     {
         std::vector<std::optional<int>> oLeftPositions;
         std::vector<std::optional<int>> oBareWidths;
+        std::vector<std::optional<int>> oRowGaps;
         std::vector<PreferredWidth> preferredWidths;
         for (const RtfTableRowEntry* rowEntry : tableRows) {
             oLeftPositions.push_back(rowEntry->oTableLeftPosition);
             oBareWidths.push_back(rowEntry->oTableWidth);
+            oRowGaps.push_back(rowEntry->oRowGap);
             preferredWidths.push_back(rowEntry->tablePreferredWidth);
         }
         tableFmt.setProperty(UserPropTableRowLeftPositions, EncodeRowInts(oLeftPositions));
         tableFmt.setProperty(UserPropTableRowBareWidths, EncodeRowInts(oBareWidths));
         tableFmt.setProperty(UserPropTableRowPreferredWidths, EncodeRowPreferredWidths(preferredWidths));
+        tableFmt.setProperty(UserPropTableRowGaps, EncodeRowInts(oRowGaps));
     }
 
     QTextTable* qtTable = cursor.insertTable(rowCount, colCount, tableFmt);

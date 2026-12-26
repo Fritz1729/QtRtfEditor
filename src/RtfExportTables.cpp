@@ -34,6 +34,8 @@ void ExportTable(ostringstream& out, QTextTable* table, const vector<QColor>& co
         DecodeRowInts(tableFmt.property(UserPropTableRowLeftPositions).toString(), rowCount);
     const std::vector<std::optional<int>> oRowBareWidths =
         DecodeRowInts(tableFmt.property(UserPropTableRowBareWidths).toString(), rowCount);
+    const std::vector<std::optional<int>> oRowGaps =
+        DecodeRowInts(tableFmt.property(UserPropTableRowGaps).toString(), rowCount);
     const std::vector<PreferredWidth> rowPreferredWidths =
         DecodeRowPreferredWidths(tableFmt.property(UserPropTableRowPreferredWidths).toString(), rowCount);
 
@@ -51,11 +53,14 @@ void ExportTable(ostringstream& out, QTextTable* table, const vector<QColor>& co
             else out << "\\trql";
         }
 
-        // Per-row \trleft / \trw / \trwWidth (carried on the table format)
+        // Per-row \trleft / \trw / \trwWidth / \trgaph (carried on the
+        // table format)
         if (oRowLeftPositions[static_cast<size_t>(r)].has_value())
             out << "\\trleft" << *oRowLeftPositions[static_cast<size_t>(r)];
         if (oRowBareWidths[static_cast<size_t>(r)].has_value())
             out << "\\trw" << *oRowBareWidths[static_cast<size_t>(r)];
+        if (oRowGaps[static_cast<size_t>(r)].has_value())
+            out << "\\trgaph" << *oRowGaps[static_cast<size_t>(r)];
         const PreferredWidth& preferred = rowPreferredWidths[static_cast<size_t>(r)];
         if (preferred.value >= 0 && preferred.type >= 0) {
             out << "\\trwWidth" << preferred.value << "\\trftsWidth" << preferred.type;

@@ -373,9 +373,10 @@ static RtfCompareResult DoCompareDocuments(const RtfDocument& a, const RtfDocume
 
                 if (rowA.oTableLeftPosition != rowB.oTableLeftPosition ||
                     rowA.oTableWidth != rowB.oTableWidth ||
+                    rowA.oRowGap != rowB.oRowGap ||
                     rowA.tablePreferredWidth != rowB.tablePreferredWidth) {
                     reason = "Table " + std::to_string(tableIdxA) +
-                             " row " + std::to_string(ri) + " width/leftPosition differs";
+                             " row " + std::to_string(ri) + " width/leftPosition/gap differs";
                     return RtfCompareResult::StructuralDiff;
                 }
 

@@ -547,6 +547,7 @@ struct RtfTableRowEntry {
     Qt::Alignment tableAlignment = Qt::AlignLeft;
     std::optional<int> oTableLeftPosition;
     std::optional<int> oTableWidth;
+    std::optional<int> oRowGap;
     PreferredWidth tablePreferredWidth;
 
     bool operator==(const RtfTableRowEntry& other) const = default;

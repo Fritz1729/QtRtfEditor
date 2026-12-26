@@ -52,10 +52,12 @@ constexpr const char* UserPropMetaFbidis = "rtf_meta_fbidis";
 constexpr const char* UserPropMetaCodePage = "rtf_meta_codePage";
 // Per-row table properties (one entry per row, comma-separated; an empty
 // entry means the control word was absent for that row). Qt has no field
-// for \trleft / \trw / \trwWidth, so they are carried on the table format.
+// for \trleft / \trw / \trwWidth / \trgaph, so they are carried on the
+// table format.
 constexpr int UserPropTableRowLeftPositions = 1028;
 constexpr int UserPropTableRowBareWidths = 1029;
 constexpr int UserPropTableRowPreferredWidths = 1030;
+constexpr int UserPropTableRowGaps = 1031;
 
 // QByteArray <-> std::vector<uint8_t> conversion helpers (for RtfImage::data)
 inline std::vector<uint8_t> ByteArrayToVector(const QByteArray& ba) {

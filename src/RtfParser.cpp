@@ -152,6 +152,7 @@ static bool IsParaBorderCtrl(const RtfControl& ctrl) {
         case RtfControl::TableCtrlWord::TrWidth:
         case RtfControl::TableCtrlWord::TrWidthValue:
         case RtfControl::TableCtrlWord::TrWidthType:
+        case RtfControl::TableCtrlWord::TrGap:
         case RtfControl::TableCtrlWord::ClWidthValue:
         case RtfControl::TableCtrlWord::ClWidthType:
         case RtfControl::TableCtrlWord::TrBorderLeft:
@@ -165,82 +166,11 @@ static bool IsParaBorderCtrl(const RtfControl& ctrl) {
 }
 
 static TableSide ParaBorderSideFor(RtfControl::TableCtrlWord ctrl) {
-    switch (ctrl) {
-        case RtfControl::TableCtrlWord::ParaBorderTop: return Side_Top;
-        case RtfControl::TableCtrlWord::ParaBorderBottom: return Side_Bottom;
-        case RtfControl::TableCtrlWord::ParaBorderLeft: return Side_Left;
-        case RtfControl::TableCtrlWord::ParaBorderRight: return Side_Right;
-        case RtfControl::TableCtrlWord::Trowd:
-        case RtfControl::TableCtrlWord::Cellx:
-        case RtfControl::TableCtrlWord::Cell:
-        case RtfControl::TableCtrlWord::Row:
-        case RtfControl::TableCtrlWord::Intbl:
-        case RtfControl::TableCtrlWord::ClShading:
-        case RtfControl::TableCtrlWord::ClVertAlignTop:
-        case RtfControl::TableCtrlWord::ClVertAlignCenter:
-        case RtfControl::TableCtrlWord::ClVertAlignBottom:
-        case RtfControl::TableCtrlWord::ClBorderLeft:
-        case RtfControl::TableCtrlWord::ClBorderTop:
-        case RtfControl::TableCtrlWord::ClBorderRight:
-        case RtfControl::TableCtrlWord::ClBorderBottom:
-        case RtfControl::TableCtrlWord::BrdrSolid:
-        case RtfControl::TableCtrlWord::BrdrWidth:
-        case RtfControl::TableCtrlWord::BrdrColor:
-        case RtfControl::TableCtrlWord::ClMerge:
-        case RtfControl::TableCtrlWord::BrdrNone:
-        case RtfControl::TableCtrlWord::BrdrDashed:
-        case RtfControl::TableCtrlWord::ClPadLeft:
-        case RtfControl::TableCtrlWord::ClPadTop:
-        case RtfControl::TableCtrlWord::ClPadRight:
-        case RtfControl::TableCtrlWord::ClPadBottom:
-        case RtfControl::TableCtrlWord::TrPadLeft:
-        case RtfControl::TableCtrlWord::TrPadTop:
-        case RtfControl::TableCtrlWord::TrPadRight:
-        case RtfControl::TableCtrlWord::TrPadBottom:
-        case RtfControl::TableCtrlWord::TrAlignLeft:
-        case RtfControl::TableCtrlWord::TrAlignCenter:
-        case RtfControl::TableCtrlWord::TrAlignRight:
-        case RtfControl::TableCtrlWord::TrLeft:
-        case RtfControl::TableCtrlWord::TrWidth:
-        case RtfControl::TableCtrlWord::TrWidthValue:
-        case RtfControl::TableCtrlWord::TrWidthType:
-        case RtfControl::TableCtrlWord::ClWidthValue:
-        case RtfControl::TableCtrlWord::ClWidthType:
-        case RtfControl::TableCtrlWord::TrBorderLeft:
-        case RtfControl::TableCtrlWord::TrBorderTop:
-        case RtfControl::TableCtrlWord::TrBorderRight:
-        case RtfControl::TableCtrlWord::TrBorderBottom:
-        case RtfControl::TableCtrlWord::BrdrDouble:
-        case RtfControl::TableCtrlWord::BrdrDotted:
-        case RtfControl::TableCtrlWord::BrdrHairline:
-        case RtfControl::TableCtrlWord::BrdrThick:
-        case RtfControl::TableCtrlWord::BrdrShadow:
-        case RtfControl::TableCtrlWord::BrdrDash:
-        case RtfControl::TableCtrlWord::BrdrSpacing:
-        case RtfControl::TableCtrlWord::ParaBorderBox:
-        case RtfControl::TableCtrlWord::BrdrBetween:
-        case RtfControl::TableCtrlWord::BrdrDashSmall:
-        case RtfControl::TableCtrlWord::BrdrDashDot:
-        case RtfControl::TableCtrlWord::BrdrDashDotDot:
-        case RtfControl::TableCtrlWord::BrdrTriple:
-        case RtfControl::TableCtrlWord::BrdrThickThinSmall:
-        case RtfControl::TableCtrlWord::BrdrThinThickSmall:
-        case RtfControl::TableCtrlWord::BrdrThinThickThinSmall:
-        case RtfControl::TableCtrlWord::BrdrThickThinMedium:
-        case RtfControl::TableCtrlWord::BrdrThinThickMedium:
-        case RtfControl::TableCtrlWord::BrdrThinThickThinMedium:
-        case RtfControl::TableCtrlWord::BrdrThickThinLarge:
-        case RtfControl::TableCtrlWord::BrdrThinThickLarge:
-        case RtfControl::TableCtrlWord::BrdrThinThickThinLarge:
-        case RtfControl::TableCtrlWord::BrdrWavy:
-        case RtfControl::TableCtrlWord::BrdrDoubleWavy:
-        case RtfControl::TableCtrlWord::BrdrDashDotStr:
-        case RtfControl::TableCtrlWord::BrdrEmboss:
-        case RtfControl::TableCtrlWord::BrdrEngrave:
-            return Side_Undefined;
-        default:
-            return Side_Undefined;
-    }
+    if (ctrl == RtfControl::TableCtrlWord::ParaBorderTop) return Side_Top;
+    if (ctrl == RtfControl::TableCtrlWord::ParaBorderBottom) return Side_Bottom;
+    if (ctrl == RtfControl::TableCtrlWord::ParaBorderLeft) return Side_Left;
+    if (ctrl == RtfControl::TableCtrlWord::ParaBorderRight) return Side_Right;
+    return Side_Undefined;
 }
 
 void RtfParser::FlushPendingParaBorder() {
@@ -351,6 +281,7 @@ void RtfParser::HandleParaBorderCtrl(RtfControl::TableCtrlWord ctrl, int arg) {
         case RtfControl::TableCtrlWord::TrWidth:
         case RtfControl::TableCtrlWord::TrWidthValue:
         case RtfControl::TableCtrlWord::TrWidthType:
+        case RtfControl::TableCtrlWord::TrGap:
         case RtfControl::TableCtrlWord::ClWidthValue:
         case RtfControl::TableCtrlWord::ClWidthType:
         case RtfControl::TableCtrlWord::TrBorderLeft:

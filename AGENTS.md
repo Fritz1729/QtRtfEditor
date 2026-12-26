@@ -61,3 +61,5 @@ Out-of-source into `build/`. Convenience wrapper: `./build.sh`. `-Wall` always e
 - Before committing, show `git diff --stat`, summarize changes, present the commit message, and ask for review.
 - Do not change the user's design decisions without consultation.
 - **Test-driven development:** write the test first. See [Tests](documentation/tests.md).
+- **Roundtrip tests:** pure `Load → Save → AssertRtfIdentical` cases go in `tests/TestData/*.rtf` fixtures (run by `test_roundtrip`), not as inline unit tests. Keep inline unit tests only for what a fixture cannot express: `Different*`/`Semantic*` comparator tests and parser internals.
+- **Merging fixtures:** merge fixtures only within a feature family whose cases are independent units (e.g. separate table rows or paragraphs sharing one code path). Keep separate files when features interact through document state (e.g. `\deff`/`\deftab` defaults), belong to different subsystems, or one file is skip-listed — merging loses the per-file failure isolation `test_roundtrip` reports.

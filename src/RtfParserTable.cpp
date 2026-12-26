@@ -13,85 +13,31 @@ static_assert(static_cast<int>(RtfControl::TableCtrlWord::ClVertAlignBottom) -
               static_cast<int>(RtfControl::TableCtrlWord::ClVertAlignCenter) == 1);
 
 constexpr TableSide CtrlWordToSide(RtfControl::TableCtrlWord ctrl) {
-    switch (ctrl) {
-        case RtfControl::TableCtrlWord::ClBorderLeft:
-        case RtfControl::TableCtrlWord::ClPadLeft:
-        case RtfControl::TableCtrlWord::TrPadLeft:
-        case RtfControl::TableCtrlWord::TrBorderLeft:
-            return Side_Left;
-        case RtfControl::TableCtrlWord::ClBorderTop:
-        case RtfControl::TableCtrlWord::ClPadTop:
-        case RtfControl::TableCtrlWord::TrPadTop:
-        case RtfControl::TableCtrlWord::TrBorderTop:
-            return Side_Top;
-        case RtfControl::TableCtrlWord::ClBorderRight:
-        case RtfControl::TableCtrlWord::ClPadRight:
-        case RtfControl::TableCtrlWord::TrPadRight:
-        case RtfControl::TableCtrlWord::TrBorderRight:
-            return Side_Right;
-        case RtfControl::TableCtrlWord::ClBorderBottom:
-        case RtfControl::TableCtrlWord::ClPadBottom:
-        case RtfControl::TableCtrlWord::TrPadBottom:
-        case RtfControl::TableCtrlWord::TrBorderBottom:
-            return Side_Bottom;
-        case RtfControl::TableCtrlWord::Trowd:
-        case RtfControl::TableCtrlWord::Cellx:
-        case RtfControl::TableCtrlWord::Cell:
-        case RtfControl::TableCtrlWord::Row:
-        case RtfControl::TableCtrlWord::Intbl:
-        case RtfControl::TableCtrlWord::ClShading:
-        case RtfControl::TableCtrlWord::ClVertAlignTop:
-        case RtfControl::TableCtrlWord::ClVertAlignCenter:
-        case RtfControl::TableCtrlWord::ClVertAlignBottom:
-        case RtfControl::TableCtrlWord::BrdrSolid:
-        case RtfControl::TableCtrlWord::BrdrWidth:
-        case RtfControl::TableCtrlWord::BrdrColor:
-        case RtfControl::TableCtrlWord::ClMerge:
-        case RtfControl::TableCtrlWord::BrdrNone:
-        case RtfControl::TableCtrlWord::BrdrDashed:
-        case RtfControl::TableCtrlWord::TrAlignLeft:
-        case RtfControl::TableCtrlWord::TrAlignCenter:
-        case RtfControl::TableCtrlWord::TrAlignRight:
-        case RtfControl::TableCtrlWord::TrLeft:
-        case RtfControl::TableCtrlWord::TrWidth:
-        case RtfControl::TableCtrlWord::TrWidthValue:
-        case RtfControl::TableCtrlWord::TrWidthType:
-        case RtfControl::TableCtrlWord::ClWidthValue:
-        case RtfControl::TableCtrlWord::ClWidthType:
-        case RtfControl::TableCtrlWord::ParaBorderTop:
-        case RtfControl::TableCtrlWord::ParaBorderBottom:
-        case RtfControl::TableCtrlWord::ParaBorderLeft:
-        case RtfControl::TableCtrlWord::ParaBorderRight:
-        case RtfControl::TableCtrlWord::BrdrDouble:
-        case RtfControl::TableCtrlWord::BrdrDotted:
-        case RtfControl::TableCtrlWord::BrdrHairline:
-        case RtfControl::TableCtrlWord::BrdrThick:
-        case RtfControl::TableCtrlWord::BrdrShadow:
-        case RtfControl::TableCtrlWord::BrdrDash:
-        case RtfControl::TableCtrlWord::BrdrSpacing:
-        case RtfControl::TableCtrlWord::ParaBorderBox:
-        case RtfControl::TableCtrlWord::BrdrBetween:
-        case RtfControl::TableCtrlWord::BrdrDashSmall:
-        case RtfControl::TableCtrlWord::BrdrDashDot:
-        case RtfControl::TableCtrlWord::BrdrDashDotDot:
-        case RtfControl::TableCtrlWord::BrdrTriple:
-        case RtfControl::TableCtrlWord::BrdrThickThinSmall:
-        case RtfControl::TableCtrlWord::BrdrThinThickSmall:
-        case RtfControl::TableCtrlWord::BrdrThinThickThinSmall:
-        case RtfControl::TableCtrlWord::BrdrThickThinMedium:
-        case RtfControl::TableCtrlWord::BrdrThinThickMedium:
-        case RtfControl::TableCtrlWord::BrdrThinThickThinMedium:
-        case RtfControl::TableCtrlWord::BrdrThickThinLarge:
-        case RtfControl::TableCtrlWord::BrdrThinThickLarge:
-        case RtfControl::TableCtrlWord::BrdrThinThickThinLarge:
-        case RtfControl::TableCtrlWord::BrdrWavy:
-        case RtfControl::TableCtrlWord::BrdrDoubleWavy:
-        case RtfControl::TableCtrlWord::BrdrDashDotStr:
-        case RtfControl::TableCtrlWord::BrdrEmboss:
-        case RtfControl::TableCtrlWord::BrdrEngrave:
-        default:
-            return Side_Undefined;
+    if (ctrl == RtfControl::TableCtrlWord::ClBorderLeft ||
+        ctrl == RtfControl::TableCtrlWord::ClPadLeft ||
+        ctrl == RtfControl::TableCtrlWord::TrPadLeft ||
+        ctrl == RtfControl::TableCtrlWord::TrBorderLeft) {
+        return Side_Left;
     }
+    if (ctrl == RtfControl::TableCtrlWord::ClBorderTop ||
+        ctrl == RtfControl::TableCtrlWord::ClPadTop ||
+        ctrl == RtfControl::TableCtrlWord::TrPadTop ||
+        ctrl == RtfControl::TableCtrlWord::TrBorderTop) {
+        return Side_Top;
+    }
+    if (ctrl == RtfControl::TableCtrlWord::ClBorderRight ||
+        ctrl == RtfControl::TableCtrlWord::ClPadRight ||
+        ctrl == RtfControl::TableCtrlWord::TrPadRight ||
+        ctrl == RtfControl::TableCtrlWord::TrBorderRight) {
+        return Side_Right;
+    }
+    if (ctrl == RtfControl::TableCtrlWord::ClBorderBottom ||
+        ctrl == RtfControl::TableCtrlWord::ClPadBottom ||
+        ctrl == RtfControl::TableCtrlWord::TrPadBottom ||
+        ctrl == RtfControl::TableCtrlWord::TrBorderBottom) {
+        return Side_Bottom;
+    }
+    return Side_Undefined;
 }
 
 } // namespace
@@ -348,6 +294,10 @@ void TableParser::HandleControl(RtfControl::TableCtrlWord ctrl, int arg) {
 
     case RtfControl::TableCtrlWord::TrWidth:
         if (arg >= 0) _currentRow.oTableWidth = arg;
+        break;
+
+    case RtfControl::TableCtrlWord::TrGap:
+        if (arg >= 0) _currentRow.oRowGap = arg;
         break;
 
     case RtfControl::TableCtrlWord::TrWidthValue:

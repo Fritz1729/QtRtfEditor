@@ -253,6 +253,7 @@ constexpr RtfControl rtfControlTableEntries[] = {
     DATA_TABLE("trftswidth", TableCtrlWord::TrWidthType),
     DATA_TABLE("clwwidth",  TableCtrlWord::ClWidthValue),
     DATA_TABLE("clftswidth", TableCtrlWord::ClWidthType),
+    DATA_TABLE("trgaph",     TableCtrlWord::TrGap),
     DATA_TABLE("trbrdrl",   TableCtrlWord::TrBorderLeft),
     DATA_TABLE("trbrdrt",   TableCtrlWord::TrBorderTop),
     DATA_TABLE("trbrdrr",   TableCtrlWord::TrBorderRight),

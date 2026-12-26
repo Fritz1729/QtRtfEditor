@@ -224,11 +224,8 @@ private slots:
     void DifferentTablePreferredWidth();
     void DifferentTablePreferredWidthType();
     void DifferentCellPreferredWidth();
-    void TableLeftPositionRoundtrip();
-    void TablePreferredWidthRoundtrip();
-    void CellPreferredWidthRoundtrip();
+    void DifferentTableRowGap();
     void DifferentCodePage();
-    void AnsicpgRoundtrip();
 
     // Row borders vs cell borders
     void RowBorderVsCellBorderSame();
@@ -873,38 +870,18 @@ void TestSemanticComparison::DifferentCellPreferredWidth() {
     AssertRtfDifferent(rtfA, rtfB);
 }
 
-void TestSemanticComparison::TableLeftPositionRoundtrip() {
-    const std::string rtf = R"({\rtf1\ansi\deff0{\trowd \trleft36 \cellx2000 \intbl A\cell \row}{\trowd \trleft72 \cellx2000 \intbl B\cell \row}})";
-    Rte::RichTextEdit editor;
-    editor.Load(rtf, Rte::FormatMode::Rtf);
-    AssertRtfIdentical(rtf, editor.Save(Rte::FormatMode::Rtf));
-}
-
-void TestSemanticComparison::TablePreferredWidthRoundtrip() {
-    const std::string rtf = R"({\rtf1\ansi\deff0{\trowd \trwWidth2000\trftsWidth3 \cellx2000 \intbl A\cell \row}})";
-    Rte::RichTextEdit editor;
-    editor.Load(rtf, Rte::FormatMode::Rtf);
-    AssertRtfIdentical(rtf, editor.Save(Rte::FormatMode::Rtf));
-}
-
-void TestSemanticComparison::CellPreferredWidthRoundtrip() {
-    const std::string rtf = R"({\rtf1\ansi\deff0{\trowd \cellx2000 \clwWidth2000\clftsWidth3 \intbl A\cell \row}})";
-    Rte::RichTextEdit editor;
-    editor.Load(rtf, Rte::FormatMode::Rtf);
-    AssertRtfIdentical(rtf, editor.Save(Rte::FormatMode::Rtf));
+void TestSemanticComparison::DifferentTableRowGap() {
+    std::string rtfA = R"({\rtf1\ansi\deff0{\trowd \trgaph40 \cellx2000 \intbl A\cell \row}})";
+    std::string rtfB = R"({\rtf1\ansi\deff0{\trowd \trgaph80 \cellx2000 \intbl A\cell \row}})";
+    AssertRtfDifferent(rtfA, rtfB);
+    std::string rtfC = R"({\rtf1\ansi\deff0{\trowd \cellx2000 \intbl A\cell \row}})";
+    AssertRtfDifferent(rtfA, rtfC);
 }
 
 void TestSemanticComparison::DifferentCodePage() {
     std::string rtfA = R"({\rtf1\ansi\ansicpg1252\deff0 Text\par})";
     std::string rtfB = R"({\rtf1\ansi\ansicpg1253\deff0 Text\par})";
     AssertRtfDifferent(rtfA, rtfB);
-}
-
-void TestSemanticComparison::AnsicpgRoundtrip() {
-    const std::string rtf = R"({\rtf1\ansi\ansicpg1253\deff0 Text\par})";
-    Rte::RichTextEdit editor;
-    editor.Load(rtf, Rte::FormatMode::Rtf);
-    AssertRtfIdentical(rtf, editor.Save(Rte::FormatMode::Rtf));
 }
 
 void TestSemanticComparison::RowBorderVsCellBorderSame() {
