@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.1.5
+
+Tab leaders, paragraph borders and shading, `\nosupersub` and word underline `\ulw`, `\fs0` invisible text, negative `\sl`/`\slmult0` and `\expnd`, `\trleft`/`\trgaph`, table widths, `\ansicpg`, first-line indent, pagination flags and layout direction, `\u` surrogate pairs, font charset preservation, `\protect` enforcement against typing, cut and paste, dual LGPL-3.0-or-later or GPL-3.0-or-later license, export split into `RtfExportBlocks`/`RtfExportTables`/`RtfExportImages`/`RtfExportResources`/`RtfExportContext`, installed public API restricted to `RichTextEdit`, parser/export hardening against hostile input, sanitizer and fuzz CI jobs, `install_smoke` tests, bugfixes.
+
 ## v0.1.4.2
 
 Complete font types with nested font groups, negative margins/indents/spacing, `\clshdn` cell shading and border-color export, hex escapes for control characters, standard `\levelnfc` list format, parser refactor (public `RtfParser` class, `ScopeStack` RAII, `TableParser`, Qt decoupling), bugfixes.
