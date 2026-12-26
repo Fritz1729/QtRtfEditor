@@ -48,7 +48,7 @@ bool IsFormatActive(const RtfRunFormat& fmt) {
         fmt.underlineStyle != RtfUnderlineStyle::NoUnderline || fmt.strikeOut ||
         fmt.capitalization != QFont::MixedCase || fmt.kerning || fmt.protected_ ||
         fmt.upOffset != 0 || fmt.dnOffset != 0 || fmt.langId != 0 ||
-        fmt.highlightIndex != 0 || fmt.ulColorIndex != 0;
+        fmt.highlightIndex != 0 || fmt.ulColorIndex != 0 || fmt.expnd != 0;
 }
 
 bool WritePlainTextOff(ostringstream& out, const RtfRunFormat& fmt) {

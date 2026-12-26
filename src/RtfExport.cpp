@@ -159,14 +159,7 @@ string ExportRtf(const QTextDocument& document) {
         QTextFrame* currentFrame = frameIt.currentFrame();
         QTextTable* table = qobject_cast<QTextTable*>(currentFrame);
         if (table) {
-            // The table group restores the stream state on close, so the
-            // paragraph-format state must survive the table unchanged:
-            // cell blocks must not leak their format into the next block.
-            QTextBlockFormat lastParaFmtBefore = exportCtx.lastParaFmt;
-            bool lastParaFmtSetBefore = exportCtx.lastParaFmtSet;
             ExportTable(out, table, res.colorList, exportCtx);
-            exportCtx.lastParaFmt = lastParaFmtBefore;
-            exportCtx.lastParaFmtSet = lastParaFmtSetBefore;
             justFinishedTable = true;
         } else {
             QTextBlock block = frameIt.currentBlock();

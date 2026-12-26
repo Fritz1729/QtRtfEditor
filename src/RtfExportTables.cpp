@@ -39,7 +39,19 @@ void ExportTable(ostringstream& out, QTextTable* table, const vector<QColor>& co
     const std::vector<PreferredWidth> rowPreferredWidths =
         DecodeRowPreferredWidths(tableFmt.property(UserPropTableRowPreferredWidths).toString(), rowCount);
 
+    // Each row is wrapped in { ... }: the parser restores the format state
+    // on the closing }, so every row starts from the state that was in
+    // effect when the table began. Reset the carried state to that entry
+    // state before each row and once more after the last row, so the block
+    // following the table exports against it too.
+    RtfRunFormat carriedOverFormatBefore = exportCtx.carriedOverFormat;
+    QTextBlockFormat lastParaFmtBefore = exportCtx.lastParaFmt;
+    bool lastParaFmtSetBefore = exportCtx.lastParaFmtSet;
+
     for (int r = 0; r < rowCount; ++r) {
+        exportCtx.carriedOverFormat = carriedOverFormatBefore;
+        exportCtx.lastParaFmt = lastParaFmtBefore;
+        exportCtx.lastParaFmtSet = lastParaFmtSetBefore;
         out << "{\\trowd ";
         for (int pos : cellxPositions) {
             out << "\\cellx" << pos;
@@ -158,6 +170,10 @@ void ExportTable(ostringstream& out, QTextTable* table, const vector<QColor>& co
         }
         out << "\\row}";
     }
+
+    exportCtx.carriedOverFormat = carriedOverFormatBefore;
+    exportCtx.lastParaFmt = lastParaFmtBefore;
+    exportCtx.lastParaFmtSet = lastParaFmtSetBefore;
 }
 
 } // namespace Rte
