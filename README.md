@@ -43,7 +43,7 @@ ctest --output-on-failure
 
 Development relied heavily on:
 
-- **Local LLM** usage (main model: [Qwen 3.6 27B](https://www.qwencloud.com/models/qwen3.6-27b))
+- **Local LLM** usage (main models: [Glimmer 1.5 30B](https://huggingface.co/collections/meta-models/muse-glimmer-15), [Qwen 3.8 27B](https://www.qwencloud.com/models/qwen3.8-27b), [Qwen 3.6 27B](https://www.qwencloud.com/models/qwen3.6-27b))
 - **[OpenCode](https://opencode.ai)** as a harness
 
 The following more mature projects provided valuable reference material:
