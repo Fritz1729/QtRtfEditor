@@ -818,13 +818,27 @@ void RtfParser::ParseUnicodeEscape() {
     if (cp < 0 || cp > 0x10FFFF)
         throw std::runtime_error("invalid unicode escape");
     if (cp >= 0xD800 && cp <= 0xDBFF) {
-        // High surrogate — a low surrogate must follow immediately.
+        // High surrogate — the low surrogate follows in the next \u. When
+        // the next \u is not immediate, this escape's \ucN fallback bytes
+        // come first and must be skipped before looking for it.
+        if (!_input.PeekIs("\\u")) {
+            for (int i = 0; i < _scopes.uc && !_input.IsEof(); ++i) {
+                _input.Advance();
+            }
+        }
         if (!_input.PeekIs("\\u"))
             throw std::runtime_error("unpaired high surrogate in unicode escape");
         _input.AdvanceBy(2);
+        bool lowNegative = false;
+        if (!_input.IsEof() && _input.PeekIs('-')) {
+            lowNegative = true;
+            _input.SkipAs('-');
+        }
         if (!_input.PeekIf(IsDigit))
             throw std::runtime_error("invalid low surrogate in unicode escape");
-        const int low = _input.ReadDecimalDigits();
+        int low = _input.ReadDecimalDigits();
+        if (lowNegative) low = -low;
+        if (low < 0) low += 65536;  // normalize negative UTF-16 values
         if (low < 0xDC00 || low > 0xDFFF)
             throw std::runtime_error("invalid low surrogate in unicode escape");
         cp = 0x10000 + ((cp - 0xD800) << 10) + (low - 0xDC00);

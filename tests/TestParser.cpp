@@ -60,6 +60,9 @@ private slots:
     void StarGroupSkippedSilently();
     void NegativeArgNoSpace();
     void NegativeArgUnicode();
+    void SurrogatePairWithFallbackBetween();
+    void SurrogatePairNegativeForm();
+    void SurrogatePairUc2Fallback();
     void TableWithLeadingEmptyCell();
     void TableWithMiddleEmptyCell();
     void TableSingleIntblMultipleCells();
@@ -339,6 +342,33 @@ void TestParser::NegativeArgUnicode() {
         if (run.text.find("Text") != std::string::npos) found = true;
     }
     QVERIFY(found);
+}
+
+void TestParser::SurrogatePairWithFallbackBetween() {
+    // \u56256?\u56400? — high/low surrogate pair with the \uc1 fallback byte
+    // between the escapes (as in Lexikon 4772.rtf). Combines to U+100050.
+    RtfDocument doc = RtfParser{}.Parse(R"({\rtf1\ansi\uc1\u56256?\u56400?\par})");
+    const RtfParagraph& para = OnlyParagraph(doc);
+    QVERIFY(!para.runs.empty());
+    QCOMPARE(para.runs.front().text, std::string("\xF4\x80\x81\x90"));
+}
+
+void TestParser::SurrogatePairNegativeForm() {
+    // \u-10187?\u-9138? — the RTF 1.9.1 math example: negative signed
+    // 16-bit forms of the surrogate halves, combining to U+1D44E.
+    RtfDocument doc = RtfParser{}.Parse(R"({\rtf1\ansi\u-10187?\u-9138?\par})");
+    const RtfParagraph& para = OnlyParagraph(doc);
+    QVERIFY(!para.runs.empty());
+    QCOMPARE(para.runs.front().text, std::string("\xF0\x9D\x91\x8E"));
+}
+
+void TestParser::SurrogatePairUc2Fallback() {
+    // \uc2 — two fallback bytes after each \u, including between the
+    // surrogate halves. Combines to U+100050.
+    RtfDocument doc = RtfParser{}.Parse(R"({\rtf1\ansi\uc2\u56256??\u56400??\par})");
+    const RtfParagraph& para = OnlyParagraph(doc);
+    QVERIFY(!para.runs.empty());
+    QCOMPARE(para.runs.front().text, std::string("\xF4\x80\x81\x90"));
 }
 
 void TestParser::TableWithLeadingEmptyCell() {
